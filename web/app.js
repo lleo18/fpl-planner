@@ -31,7 +31,7 @@ const save = () => { try { localStorage[KEY] = JSON.stringify({ui, draft, stamp}
 const T = D.team, stamp = T ? T.gw + T.squad.map(p => p.player).join() : "";
 const fresh = () => ({ids: T.squad.map(p => p.player), cap: T.squad.find(p => p.captain)?.player, vice: T.squad.find(p => p.vice)?.player, log: []});
 const old = load(), G = D.gws;
-const ui = Object.assign({from: G[0], pos: "ALL", q: "", max: 16, sort: "pts", afford: false, lpos: "ALL", lq: "", lsort: "pts", lmax: 16, lown: 100, a: G[0], b: G[Math.min(3, G.length - 1)], hor: 3, moves: 1, own: 100, dmax: 20, keep: [], cmp: [], fx: "xg"}, old.ui);
+const ui = Object.assign({from: G[0], pos: "ALL", q: "", max: 16, sort: "pts", afford: false, lpos: "ALL", lq: "", lsort: "pts", lmax: 16, lown: 100, a: G[0], b: G[Math.min(3, G.length - 1)], hor: 3, moves: 1, own: 100, dmax: 20, keep: [], cmp: [], fx: "xg", tmine: false}, old.ui);
 if (!G.includes(ui.from)) ui.from = G[0];
 if (!G.includes(ui.a) || !G.includes(ui.b)) { ui.a = G[0]; ui.b = G[Math.min(3, G.length - 1)]; }
 ui.cmp = ui.cmp.filter(i => P.has(i)); ui.keep = ui.keep.filter(i => P.has(i));
@@ -218,6 +218,27 @@ function info(id) {
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
 }
 
+/* ---------- expert tips ---------- */
+const TIP = {buy: "Buy", captain: "Captain", hold: "Hold", sell: "Sell", avoid: "Avoid"}, SURE = {manager: "Manager said", reported: "Reported", rumour: "Unconfirmed"};
+const day = s => new Date(s + "T12:00:00Z").toLocaleDateString("en-GB", {day: "numeric", month: "short"});
+const link = (url, text) => /^https:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
+function tipsView() {
+  const E = D.expert || {}, X = E.tips, mine = i => !ui.tmine || (draft?.ids || []).includes(i), yours = i => draft?.ids.includes(i) ? " · yours" : "", gws = G.slice(0, 4);
+  const by = new Map(); for (const t of X?.tips || []) if (P.has(t.player) && mine(t.player)) by.set(t.player, [...(by.get(t.player) || []), t]);
+  const voices = l => new Set(l.map(t => t.who)).size, rows = [...by].sort((a, b) => voices(b[1]) - voices(a[1]) || sum(P.get(b[0]), gws) - sum(P.get(a[0]), gws));
+  const news = (X?.news || []).filter(n => P.has(n.player) && mine(n.player)), top = E.top, sources = X ? new Set([...X.tips, ...X.news].map(n => n.url)).size : 0;
+  const name = i => { const p = P.get(i); return `<button class="link" data-info="${i}">${p.s !== "a" ? "⚠ " : ""}${esc(p.n)}<small>${esc(p.t)} · ${p.p} · ${f1(p.o)}% owned${yours(i)}</small></button>`; };
+  return `<div class="wrap" style="padding-top:24px"><h2>Expert tips${X ? ` for GW${X.gw}` : ""}</h2>
+   ${X ? `<p class="muted">Collected ${day(X.updated)} from ${sources} sources, in our own words. Follow the links for the full reasoning.</p>${X.gw < G[0] ? `<p class="hint" style="margin-top:10px">These tips are from before the GW${X.gw} deadline, so they may be out of date.</p>` : ""}
+   ${X.brief?.length ? `<ul class="brief">${X.brief.map(b => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}` : `<p>No tips have been collected yet.</p>`}
+   ${T ? `<div class="filters"><label class="row"><input type="checkbox" id="tmine" data-ui="tmine" style="min-height:22px;width:22px" ${ui.tmine ? "checked" : ""}>Only my players</label></div>` : ""}</div>
+  <div class="wrap two" style="padding-top:0"><section><h2 style="margin-bottom:8px">What they say</h2>${rows.map(([i, l]) => `<div class="who"><div class="top">${name(i)}<span>${Object.keys(TIP).map(k => [k, voices(l.filter(t => t.kind === k))]).filter(x => x[1]).map(([k, n]) => `<span class="diff">${TIP[k]} ${n}</span>`).join(" ")}</span><div class="gain">${f1(sum(P.get(i), gws))}<small>our points, ${gws.length} GWs</small></div></div>
+    <ul>${l.map(t => `<li><b>${TIP[t.kind]}:</b> ${esc(t.text)} <span class="src">${link(t.url, t.who)}, ${day(t.date)}</span></li>`).join("")}</ul></div>`).join("") || `<p class="none">${ui.tmine ? "Nobody mentions your players right now." : "No tips right now."}</p>`}</section>
+  <section><h2>Team news and leaks</h2><p class="muted">“Manager said” is a press conference quote. “Unconfirmed” is a leak or rumour.</p>${news.map(n => `<div class="who"><div class="top">${name(n.player)}<span class="diff">${SURE[n.sure]}</span></div><p style="margin-top:4px">${esc(n.text)} <span class="src">${esc(n.who)}, ${link(n.url, n.via || "source")}, ${day(n.date)}</span></p></div>`).join("") || `<p class="none">No team news${ui.tmine ? " about your players" : ""} right now.</p>`}
+   ${top ? `<h2 style="margin-top:32px">The top ${top.n} managers</h2><p class="muted">Squads of the highest-ranked managers in the world in GW${top.gw}. FPL hides newer moves until the next deadline.</p><div class="scroll"><table style="margin-top:8px"><thead><tr><th>Player</th><th>Top ${top.n}</th><th>Everyone</th><th>Captained</th><th>Bought</th></tr></thead><tbody>${top.players.filter(r => P.has(r[0]) && mine(r[0])).slice(0, 15).map(([i, o, c, b]) => `<tr><td><button class="link" data-info="${i}">${esc(P.get(i).n)}<small>${esc(P.get(i).t)}${yours(i)}</small></button></td><td class="big">${pct(o / top.n)}</td><td>${pct(P.get(i).o / 100)}</td><td>${c || "–"}</td><td>${b || "–"}</td></tr>`).join("")}</tbody></table></div>` : ""}
+   ${E.videos?.length ? `<h2 style="margin-top:32px">New videos</h2>${E.videos.map(v => `<div class="week">${link(v.url, v.title).replace("<a ", '<a style="color:inherit;font-weight:600" ')}<p class="src">${esc(v.channel)}, ${day(v.date)}</p></div>`).join("")}` : ""}</section></div>`;
+}
+
 /* ---------- fixtures and accuracy ---------- */
 function opponents() {
   const word = x => x > 0 ? `${x}% more` : x < 0 ? `${-x}% fewer` : "average", rel = x => Math.round((x - 1) * 100);
@@ -241,7 +262,7 @@ function accuracyView() {
 }
 
 /* ---------- wiring ---------- */
-const views = {team: teamView, transfers: transfersView, players: playersView, fixtures: fixturesView, accuracy: accuracyView};
+const views = {team: teamView, transfers: transfersView, players: playersView, tips: tipsView, fixtures: fixturesView, accuracy: accuracyView};
 const view = () => views[location.hash.slice(1)] ? location.hash.slice(1) : "team";
 function render() { const v = view(), id = document.activeElement?.id; main.innerHTML = views[v]();
   document.querySelectorAll("nav a").forEach(a => a.hash === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); if (id) document.getElementById(id)?.focus(); }

@@ -1,0 +1,495 @@
+{
+ "gw": 19,
+ "updated": "2026-12-31",
+ "brief": [
+  "Captaincy is split between Haaland at home to Spurs and Wirtz at home to Coventry.",
+  "Wirtz is the most recommended player of the week.",
+  "On Isak, the advice is to be patient: the chances are there even though the points aren't.",
+  "Bournemouth attackers are the main sells, with Evanilson and Tavernier on six blanks in a row."
+ ],
+ "tips": [
+  {
+   "player": 223094,
+   "name": "Haaland",
+   "kind": "captain",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "Has blanked once in his last seven, and Spurs have one clean sheet in six gameweeks."
+  },
+  {
+   "player": 223094,
+   "name": "Haaland",
+   "kind": "captain",
+   "who": "Fantasy Football Hub",
+   "date": "2026-12-30",
+   "url": "https://www.fantasyfootballhub.co.uk/articles/fantasy-premier-league-ultimate-guide-fpl-tips",
+   "text": "Top of their projections, though Spurs have defended well lately."
+  },
+  {
+   "player": 223094,
+   "name": "Haaland",
+   "kind": "captain",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "First choice for the armband at home to Spurs."
+  },
+  {
+   "player": 494595,
+   "name": "Wirtz",
+   "kind": "captain",
+   "who": "Fantasy Football Fix",
+   "date": "2026-12-31",
+   "url": "https://www.fantasyfootballfix.com/blog-index/fpl-gameweek-19-captaincy-2026/",
+   "text": "Their highest projection of the week at 6.7 points. Coventry have conceded 40 goals."
+  },
+  {
+   "player": 494595,
+   "name": "Wirtz",
+   "kind": "captain",
+   "who": "Fantasy Football Hub",
+   "date": "2026-12-30",
+   "url": "https://www.fantasyfootballhub.co.uk/articles/fantasy-premier-league-ultimate-guide-fpl-tips",
+   "text": "Preferred alternative to Haaland. Coventry have lost six of eight away games."
+  },
+  {
+   "player": 494595,
+   "name": "Wirtz",
+   "kind": "buy",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "Four double-digit hauls in his last eight starts, including 16 points at Villa."
+  },
+  {
+   "player": 494595,
+   "name": "Wirtz",
+   "kind": "buy",
+   "who": "AllAboutFPL",
+   "date": "2026-12-31",
+   "url": "https://allaboutfpl.com/2026/12/fpl-gameweek-19-transfer-tips-players-to-buy-avoid-sell-hold/",
+   "text": "Coventry, Sunderland and Crystal Palace are the next three."
+  },
+  {
+   "player": 219168,
+   "name": "Isak",
+   "kind": "hold",
+   "who": "AllAboutFPL",
+   "date": "2026-12-31",
+   "url": "https://allaboutfpl.com/2026/12/fpl-gameweek-19-transfer-tips-players-to-buy-avoid-sell-hold/",
+   "text": "Two points a week since GW12, but only Haaland and Calvert-Lewin have better chances among forwards."
+  },
+  {
+   "player": 219168,
+   "name": "Isak",
+   "kind": "captain",
+   "who": "Fantasy Football Hub",
+   "date": "2026-12-30",
+   "url": "https://www.fantasyfootballhub.co.uk/articles/fantasy-premier-league-ultimate-guide-fpl-tips",
+   "text": "Worth a look if you trust his minutes."
+  },
+  {
+   "player": 219168,
+   "name": "Isak",
+   "kind": "buy",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "14 shots in the box and 3.08 xG over five matches."
+  },
+  {
+   "player": 222531,
+   "name": "Gibbs-White",
+   "kind": "buy",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "Fulham have allowed the most big chances over the last four gameweeks."
+  },
+  {
+   "player": 222531,
+   "name": "Gibbs-White",
+   "kind": "captain",
+   "who": "Fantasy Football Fix",
+   "date": "2026-12-31",
+   "url": "https://www.fantasyfootballfix.com/blog-index/fpl-gameweek-19-captaincy-2026/",
+   "text": "Differential captain, projected 6.2 points at home to Fulham."
+  },
+  {
+   "player": 222531,
+   "name": "Gibbs-White",
+   "kind": "buy",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "A differential with good creative numbers."
+  },
+  {
+   "player": 177815,
+   "name": "Calvert-Lewin",
+   "kind": "captain",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "Their vice-captain. Two goals in each of his last two home games."
+  },
+  {
+   "player": 177815,
+   "name": "Calvert-Lewin",
+   "kind": "buy",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "Good value at £6.6m against his old club Everton."
+  },
+  {
+   "player": 502500,
+   "name": "Igor Thiago",
+   "kind": "buy",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "15 points in GW18, and Palace have conceded two or more in eight of nine away games."
+  },
+  {
+   "player": 502500,
+   "name": "Igor Thiago",
+   "kind": "captain",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "Differential captain against a struggling Palace defence."
+  },
+  {
+   "player": 244850,
+   "name": "Rogers",
+   "kind": "buy",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "16 points in GW18, with two goals and three assists in his last four."
+  },
+  {
+   "player": 475168,
+   "name": "João Pedro",
+   "kind": "buy",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "Form and fitness are improving. Hold him if you own him."
+  },
+  {
+   "player": 226597,
+   "name": "Gabriel",
+   "kind": "buy",
+   "who": "AllAboutFPL",
+   "date": "2026-12-31",
+   "url": "https://allaboutfpl.com/2026/12/fpl-gameweek-19-transfer-tips-players-to-buy-avoid-sell-hold/",
+   "text": "Clean sheet potential and a set-piece threat at home to Ipswich."
+  },
+  {
+   "player": 226597,
+   "name": "Gabriel",
+   "kind": "buy",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "Clean sheet potential and a set-piece threat."
+  },
+  {
+   "player": 184029,
+   "name": "Ødegaard",
+   "kind": "captain",
+   "who": "Fantasy Football Hub",
+   "date": "2026-12-30",
+   "url": "https://www.fantasyfootballhub.co.uk/articles/fantasy-premier-league-ultimate-guide-fpl-tips",
+   "text": "An attractive alternative at home to Ipswich."
+  },
+  {
+   "player": 184029,
+   "name": "Ødegaard",
+   "kind": "buy",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "Picked for his creativity."
+  },
+  {
+   "player": 198869,
+   "name": "White",
+   "kind": "buy",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "Expected back in the side. All five of his assists came at home."
+  },
+  {
+   "player": 487676,
+   "name": "Hume",
+   "kind": "buy",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "A £4.2m defender playing further forward, at home to Hull."
+  },
+  {
+   "player": 606702,
+   "name": "Jacquet",
+   "kind": "buy",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "Leads Liverpool for defensive points, with a kind run of fixtures."
+  },
+  {
+   "player": 432720,
+   "name": "Trafford",
+   "kind": "buy",
+   "who": "The Scout (official FPL)",
+   "date": "2026-12-31",
+   "url": "https://www.premierleague.com/en/news/4814465/scout-selection-best-fantasy-team-for-gameweek-19",
+   "text": "Three clean sheets in four, and Everton haven't scored in two."
+  },
+  {
+   "player": 432720,
+   "name": "Trafford",
+   "kind": "avoid",
+   "who": "AllAboutFPL",
+   "date": "2026-12-31",
+   "url": "https://allaboutfpl.com/2026/12/fpl-gameweek-19-transfer-tips-players-to-buy-avoid-sell-hold/",
+   "text": "City, Spurs, Chelsea and Everton make more clean sheets less likely."
+  },
+  {
+   "player": 466075,
+   "name": "Calafiori",
+   "kind": "hold",
+   "who": "AllAboutFPL",
+   "date": "2026-12-31",
+   "url": "https://allaboutfpl.com/2026/12/fpl-gameweek-19-transfer-tips-players-to-buy-avoid-sell-hold/",
+   "text": "Rotated lately, but expected back against bottom side Ipswich."
+  },
+  {
+   "player": 201658,
+   "name": "Tavernier",
+   "kind": "sell",
+   "who": "AllAboutFPL",
+   "date": "2026-12-31",
+   "url": "https://allaboutfpl.com/2026/12/fpl-gameweek-19-transfer-tips-players-to-buy-avoid-sell-hold/",
+   "text": "Six blanks in a row, and benched for the last one."
+  },
+  {
+   "player": 444102,
+   "name": "Evanilson",
+   "kind": "sell",
+   "who": "AllAboutFPL",
+   "date": "2026-12-31",
+   "url": "https://allaboutfpl.com/2026/12/fpl-gameweek-19-transfer-tips-players-to-buy-avoid-sell-hold/",
+   "text": "Six blanks in a row. Bournemouth have four goals in their last six games."
+  },
+  {
+   "player": 176297,
+   "name": "Rashford",
+   "kind": "avoid",
+   "who": "AllAboutFPL",
+   "date": "2026-12-31",
+   "url": "https://allaboutfpl.com/2026/12/fpl-gameweek-19-transfer-tips-players-to-buy-avoid-sell-hold/",
+   "text": "25 points in two gameweeks, but Brighton away is a hard fixture."
+  },
+  {
+   "player": 247632,
+   "name": "Neto",
+   "kind": "buy",
+   "who": "Fantasy Football Hub",
+   "date": "2026-12-30",
+   "url": "https://www.fantasyfootballhub.co.uk/articles/fantasy-premier-league-ultimate-guide-fpl-tips",
+   "text": "Five assists in six games and owned by about 6%."
+  },
+  {
+   "player": 200834,
+   "name": "Mukiele",
+   "kind": "buy",
+   "who": "Fantasy Football Hub",
+   "date": "2026-12-30",
+   "url": "https://www.fantasyfootballhub.co.uk/articles/fantasy-premier-league-ultimate-guide-fpl-tips",
+   "text": "Third among defenders in their projections up to GW20, owned by under 2%."
+  },
+  {
+   "player": 243298,
+   "name": "Gakpo",
+   "kind": "buy",
+   "who": "Fantasy Football Hub",
+   "date": "2026-12-30",
+   "url": "https://www.fantasyfootballhub.co.uk/articles/fantasy-premier-league-ultimate-guide-fpl-tips",
+   "text": "A differential for Coventry at home, if he is passed fit."
+  },
+  {
+   "player": 60307,
+   "name": "Groß",
+   "kind": "buy",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "Consistent, creative and good value."
+  },
+  {
+   "player": 465730,
+   "name": "De Cuyper",
+   "kind": "buy",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "His advanced role gives him several ways to score."
+  },
+  {
+   "player": 154561,
+   "name": "Raya",
+   "kind": "buy",
+   "who": "FISO",
+   "date": "2026-12-31",
+   "url": "https://www.fiso.co.uk/fpl-gameweek-19-preview-2026-27/",
+   "text": "The safest starter in a rotating Arsenal defence."
+  },
+  {
+   "player": 191866,
+   "name": "Ajer",
+   "kind": "buy",
+   "who": "Fantasy Football Scout",
+   "date": "2026-12-31",
+   "url": "https://www.brentfordfc.com/en/news/fpl-fantasy-football-scout-gameweek-19-premier-league-2026-27-hints-tips-advice",
+   "text": "Brentford's top-scoring defender, at home to Palace."
+  }
+ ],
+ "news": [
+  {
+   "player": 463981,
+   "name": "Hill",
+   "sure": "manager",
+   "who": "Marco Rose (Bournemouth)",
+   "text": "Being assessed after a facial injury, but keen to play.",
+   "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 60307,
+   "name": "Groß",
+   "sure": "manager",
+   "who": "Fabian Hürzeler (Brighton)",
+   "text": "May be rested.",
+   "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 475168,
+   "name": "João Pedro",
+   "sure": "manager",
+   "who": "Xabi Alonso (Chelsea)",
+   "text": "Okay, but his minutes are being looked after in a busy spell.",
+   "url": "https://premierleaguenewsnow.com/2026/12/31/fpl-gameweek-19-tips-joao-pedro-wirtz/",
+   "via": "Premier League News Now",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 223094,
+   "name": "Haaland",
+   "sure": "manager",
+   "who": "Enzo Maresca (Man City)",
+   "text": "Has four days to recover before Spurs.",
+   "url": "https://premierleaguenewsnow.com/2026/12/31/fpl-gameweek-19-tips-joao-pedro-wirtz/",
+   "via": "Premier League News Now",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 466525,
+   "name": "Stach",
+   "sure": "manager",
+   "who": "Daniel Farke (Leeds)",
+   "text": "Minutes will be managed for the next two weeks.",
+   "url": "https://premierleaguenewsnow.com/2026/12/31/fpl-gameweek-19-tips-joao-pedro-wirtz/",
+   "via": "Premier League News Now",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 227444,
+   "name": "Milenković",
+   "sure": "manager",
+   "who": "Oliver Glasner (Forest)",
+   "text": "Twisted an ankle in the last warm-up and may miss out.",
+   "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 456512,
+   "name": "Ndoye",
+   "sure": "manager",
+   "who": "Oliver Glasner (Forest)",
+   "text": "Major doubt with a hip flexor problem. Could miss a couple of games.",
+   "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 232185,
+   "name": "Sarr",
+   "sure": "manager",
+   "who": "Thomas Frank (Crystal Palace)",
+   "text": "One to two weeks away.",
+   "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 172850,
+   "name": "Chilwell",
+   "sure": "manager",
+   "who": "Thomas Frank (Crystal Palace)",
+   "text": "Out for a few weeks.",
+   "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 83299,
+   "name": "Dunk",
+   "sure": "manager",
+   "who": "Fabian Hürzeler (Brighton)",
+   "text": "Out, expected back in the first half of January.",
+   "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 114283,
+   "name": "Grealish",
+   "sure": "reported",
+   "who": "Team news round-up",
+   "text": "Available again for Everton.",
+   "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 212314,
+   "name": "Lukić",
+   "sure": "reported",
+   "who": "Team news round-up",
+   "text": "Major doubt with a hamstring problem, unlikely for Saturday.",
+   "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 620109,
+   "name": "Palestra",
+   "sure": "manager",
+   "who": "Xabi Alonso (Chelsea)",
+   "text": "Out for a few weeks.",
+   "url": "https://x.com/BenDinnery/status/2137899121780408398",
+   "via": "Ben Dinnery on X",
+   "date": "2026-12-29"
+  }
+ ]
+}
