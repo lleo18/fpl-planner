@@ -1,11 +1,11 @@
 {
  "gw": 19,
- "updated": "2026-12-31T15:52:00Z",
+ "updated": "2026-12-31T18:31:24Z",
  "brief": [
-  "Captaincy is split between Haaland at home to Spurs and Wirtz at home to Coventry.",
-  "Wirtz is the most recommended player of the week.",
-  "On Isak, the advice is to be patient: the chances are there even though the points aren't.",
-  "Evanilson and Tavernier are tipped as sells after six blanks in a row. Let's Talk FPL is weighing up selling Palmer."
+  "Captaincy is split: Let's Talk FPL and FPL Raptor pick Wirtz, FPL Harry and the official Scout pick Haaland.",
+  "Gibbs-White is a popular pick, with Fulham and Hull at home in the next two gameweeks.",
+  "João Pedro divides opinion. FPL Harry would buy him, Let's Talk FPL prefers Thiago this week.",
+  "Evanilson and Tavernier are tipped as sells after six blanks in a row. Let's Talk FPL would also sell Palmer."
  ],
  "tips": [
   {
@@ -385,15 +385,6 @@
    "date": "2026-12-30",
    "url": "https://www.youtube.com/watch?v=7iJLXzJm46U",
    "text": "Projected to outscore Haaland over the next two, with Fulham and Hull at home."
-  },
-  {
-   "player": 244851,
-   "name": "Palmer",
-   "kind": "sell",
-   "who": "Let's Talk FPL (YouTube, 588th last season)",
-   "date": "2026-12-31",
-   "url": "https://www.youtube.com/watch?v=ekBi8CSDO3I",
-   "text": "Weighing up whether it is time to sell."
   }
  ],
  "news": [
@@ -526,6 +517,46 @@
    "url": "https://x.com/BenDinnery/status/2137899121780408398",
    "via": "Ben Dinnery on X",
    "date": "2026-12-29"
+  },
+  {
+   "player": 97032,
+   "name": "Van Dijk",
+   "sure": "reported",
+   "who": "Injury round-up",
+   "text": "Doubtful for Coventry at home.",
+   "url": "https://sports.yahoo.com/fantasy/articles/fpl-gameweek-19-injury-tracker-161148911.html",
+   "via": "Yahoo Sports",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 223340,
+   "name": "Saka",
+   "sure": "reported",
+   "who": "Injury round-up",
+   "text": "Doubtful, with a return targeted for the end of the week. FPL gives him no chance of playing in GW19.",
+   "url": "https://sports.yahoo.com/fantasy/articles/fpl-gameweek-19-injury-tracker-161148911.html",
+   "via": "Yahoo Sports",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 430871,
+   "name": "Cunha",
+   "sure": "reported",
+   "who": "Injury round-up",
+   "text": "Doubtful after illness and a minor injury.",
+   "url": "https://sports.yahoo.com/fantasy/articles/fpl-gameweek-19-injury-tracker-161148911.html",
+   "via": "Yahoo Sports",
+   "date": "2026-12-31"
+  },
+  {
+   "player": 243298,
+   "name": "Gakpo",
+   "sure": "reported",
+   "who": "Injury round-up",
+   "text": "Doubtful through illness.",
+   "url": "https://sports.yahoo.com/fantasy/articles/fpl-gameweek-19-injury-tracker-161148911.html",
+   "via": "Yahoo Sports",
+   "date": "2026-12-31"
   }
  ]
 }
