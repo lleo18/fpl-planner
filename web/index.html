@@ -58,6 +58,9 @@ main{padding-bottom:64px}.muted{color:var(--mute)}.small{font-size:14px}
 th:first-child,td:first-child{text-align:left}td .link{border:0;padding:0 4px;background:none;text-align:left;font:600 17px/1.2 Barlow,sans-serif;min-height:44px}td .link small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
 td.h{padding:2px;border-top-color:transparent}td.h .cell{border-radius:6px;min-width:58px;padding:5px 2px}
 td.big{font-weight:700;font-size:21px}
+/* teams and leagues */
+.setup{max-width:900px;padding-top:24px}.setup h3{margin-top:26px}.slot{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0}.slot small{display:block;color:var(--mute);font-size:14px}.slot input,.short input{width:92px}.setup .pick{grid-template-columns:minmax(0,1fr) 44px 52px}
+.you td{background:var(--soft)}
 /* transfers */
 .two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px;padding-top:24px}
 .move{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 16px;align-items:center}
@@ -80,8 +83,9 @@ dialog{border:0;border-radius:14px;padding:0;width:min(620px,calc(100vw - 24px))
 @media(prefers-reduced-motion:no-preference){.tag{transition:box-shadow .12s}}
 </style></head><body>
 <header><div class="wrap"><h1>FPL planner</h1>
-<nav aria-label="Views"><a href="#team">My team</a><a href="#transfers">Transfers</a><a href="#players">Players</a><a href="#tips">Expert tips</a><a href="#fixtures">Fixtures</a><a href="#accuracy">Accuracy</a></nav>
+<nav aria-label="Views"><a href="#team">My team</a><a href="#transfers">Transfers</a><a href="#players">Players</a><a href="#league">Mini-league</a><a href="#tips">Expert tips</a><a href="#fixtures">Fixtures</a><a href="#accuracy">Accuracy</a></nav>
+<label class="row small" id="whobox">Team <select id="who"></select></label>
 <p class="dl" id="dl"></p></div></header>
 <main id="main"><p class="wrap">Loading predictions…</p></main>
 <dialog id="dlg" aria-label="Player details"></dialog>
-<script src="data.js"></script><script src="app.js"></script></body></html>
+<script src="data.js"></script><script src="config.js"></script><script src="teams.js"></script><script src="app.js"></script></body></html>

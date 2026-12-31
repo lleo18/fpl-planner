@@ -1,0 +1,18 @@
+// node --test tests/teams.test.js
+const test = require("node:test"), assert = require("node:assert"), F = require("../web/teams.js");
+const week = (event, n) => ({event, event_transfers: n});
+
+test("selling price gives half of the rise", () => {
+  assert.equal(F.sellPrice(7.5, 7.8), 7.6); assert.equal(F.sellPrice(7.5, 7.6), 7.5); assert.equal(F.sellPrice(7.5, 7.2), 7.2);
+});
+test("free transfers replay", () => {
+  assert.equal(F.freeTransfers([week(1, 0), week(2, 0), week(3, 1)], [], 4), 2);
+  assert.equal(F.freeTransfers([week(1, 0), week(2, 3)], [], 3), 1);
+  assert.equal(F.freeTransfers([week(1, 0), week(2, 0), week(3, 9)], [{event: 3, name: "wildcard"}], 4), 2);
+});
+test("free hit buys don't change what was paid", () => {
+  const picks = {entry_history: {bank: 5}, picks: [{element: 2, is_captain: true, is_vice_captain: false}]};
+  const transfers = [{element_in: 2, element_in_cost: 60, event: 2, time: "1"}, {element_in: 2, element_in_cost: 63, event: 3, time: "2"}];
+  const t = F.fromApi({picks, transfers, history: {current: [week(1, 0), week(2, 1), week(3, 1)], chips: [{event: 3, name: "freehit"}]}}, () => ({id: 22, c: 6.3, sp: 5.5}), 4);
+  assert.deepEqual([t.squad[0].sell, t.bank, t.gw], [6.1, .5, 4]);
+});

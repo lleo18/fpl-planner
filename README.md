@@ -30,12 +30,20 @@ tab and turn the workflow back on.
 | `fpl/experts.py` | Collects expert tips, new videos and the top 50 managers' squads |
 | `fpl/videos.py` | Picks tips out of FPL videos with Google's Gemini (optional) |
 | `fpl/run.py` | Runs everything in order |
+| `relay/worker.js` | Fetches public teams and leagues for the web app |
 | `web/` | The web app: plain HTML and JavaScript |
 | `config/my_team.json` | Your squad, selling prices, bank and free transfers |
 
 ## Your squad
 FPL shows a squad publicly only after the deadline. The tool reads it from FPL then. Before the deadline it uses
 `config/my_team.json`, and you can try changes in the web app.
+
+## Friends' teams and mini-leagues
+Anyone can open the online version and add their own team. Teams are saved only in that person's browser.
+By hand works everywhere. Loading by team ID and comparing with a mini-league need the small service in `relay/`,
+because FPL doesn't let other web pages read its data. Put its address in `web/config.js`.
+The transfer plan for these teams is solved in the browser with [HiGHS](https://highs.dev) (`web/vendor`, MIT licence),
+using the same rules as `fpl/optimise.py`.
 
 ## Expert tips
 The tips and team news are in `config/tips.json`. Each needs a player, a name, a date and a link, or it is left out.

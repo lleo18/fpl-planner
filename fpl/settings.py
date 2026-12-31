@@ -12,6 +12,7 @@ WEB = ROOT / "web"                   # the web app
 MY_TEAM = ROOT / "config" / "my_team.json"
 
 ENTRY_ID = 4180202                   # your FPL team ID
+OWNER = "Leo's team"                 # its name in the web app
 SEASON = "2026-27"
 LAST_SEASON = "2025-26"
 PAST_SEASONS = ["2022-23", "2023-24", "2024-25", "2025-26"]
