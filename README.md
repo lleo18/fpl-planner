@@ -27,6 +27,7 @@ tab and turn the workflow back on.
 | `fpl/backtest.py` | Tests predictions on gameweeks already played |
 | `fpl/optimise.py` | Plans transfers with linear programming |
 | `fpl/myteam.py` | Reads your squad (it can't change it) |
+| `fpl/experts.py` | Collects expert tips, new videos and the top 50 managers' squads |
 | `fpl/run.py` | Runs everything in order |
 | `web/` | The web app: plain HTML and JavaScript |
 | `config/my_team.json` | Your squad, selling prices, bank and free transfers |
@@ -35,7 +36,13 @@ tab and turn the workflow back on.
 FPL shows a squad publicly only after the deadline. The tool reads it from FPL then. Before the deadline it uses
 `config/my_team.json`, and you can try changes in the web app.
 
+## Expert tips
+The tips and team news are in `config/tips.json`. Each needs a player, a name, a date and a link, or it is left out.
+They are short summaries in our own words. Claude updates them a day
+before and an hour before each deadline. The top 50 managers' squads and new YouTube videos refresh by themselves.
+
 ## Limits
+- Expert tips don't change the predictions.
 - Predictions don't know line-ups, press conferences or a new manager's plans.
 - Opponents are rated on attack and defence, not by playing position: that was tested and didn't improve predictions.
 - Bonus points use past bonus, so this season's rule changes show up gradually.
