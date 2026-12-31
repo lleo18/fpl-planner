@@ -51,3 +51,16 @@ def test_no_key_and_failures_are_harmless(monkeypatch, tmp_path):
     monkeypatch.setattr(videos.urllib.request, "urlopen", broken)
     monkeypatch.setenv("GEMINI_KEY", "k")
     assert videos.tips([VIDEO], 19, PEOPLE) == [] and not list(tmp_path.iterdir())
+
+
+def test_a_busy_model_is_replaced_by_the_next(monkeypatch):
+    used = []
+
+    def ask(video, key, model):
+        used.append(model)
+        if len(used) == 1:
+            raise videos.urllib.error.HTTPError("u", 503, "busy", {}, None)
+        return "answer"
+    monkeypatch.setattr(videos, "ask", ask)
+    assert videos.ask_any(VIDEO, "k", videos.time.time() + 60) == "answer"
+    assert used == videos.MODELS[:2]
