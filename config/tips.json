@@ -5,7 +5,7 @@
   "Captaincy is split between Haaland at home to Spurs and Wirtz at home to Coventry.",
   "Wirtz is the most recommended player of the week.",
   "On Isak, the advice is to be patient: the chances are there even though the points aren't.",
-  "Bournemouth attackers are the main sells, with Evanilson and Tavernier on six blanks in a row."
+  "Evanilson and Tavernier are tipped as sells after six blanks in a row. Let's Talk FPL is weighing up selling Palmer."
  ],
  "tips": [
   {
@@ -358,6 +358,42 @@
    "date": "2026-12-31",
    "url": "https://www.brentfordfc.com/en/news/fpl-fantasy-football-scout-gameweek-19-premier-league-2026-27-hints-tips-advice",
    "text": "Brentford's top-scoring defender, at home to Palace."
+  },
+  {
+   "player": 494595,
+   "name": "Wirtz",
+   "kind": "captain",
+   "who": "FPL Raptor (YouTube)",
+   "date": "2026-12-31",
+   "url": "https://www.youtube.com/watch?v=k4qVHBceG_A",
+   "text": "Captain in a Free Hit team for GW19."
+  },
+  {
+   "player": 177815,
+   "name": "Calvert-Lewin",
+   "kind": "buy",
+   "who": "FPL Focal (YouTube)",
+   "date": "2026-12-31",
+   "url": "https://www.youtube.com/watch?v=pD6xyVFdhn8",
+   "text": "Eight goals in eight home games, and Everton come next."
+  },
+  {
+   "player": 222531,
+   "name": "Gibbs-White",
+   "kind": "buy",
+   "who": "FPL Focal (YouTube)",
+   "date": "2026-12-30",
+   "url": "https://www.youtube.com/watch?v=7iJLXzJm46U",
+   "text": "Projected to outscore Haaland over the next two, with Fulham and Hull at home."
+  },
+  {
+   "player": 244851,
+   "name": "Palmer",
+   "kind": "sell",
+   "who": "Let's Talk FPL (YouTube, 588th last season)",
+   "date": "2026-12-31",
+   "url": "https://www.youtube.com/watch?v=ekBi8CSDO3I",
+   "text": "Weighing up whether it is time to sell."
   }
  ],
  "news": [

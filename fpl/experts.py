@@ -16,7 +16,9 @@ from .sources import api
 TIPS = S.ROOT / "config" / "tips.json"
 KINDS = {"buy", "hold", "sell", "avoid", "captain"}
 SURE = {"manager", "reported", "rumour"}      # who the team news comes from
-CHANNELS = {"Let's Talk FPL": "UCxeOc7eFxq37yW_Nc-69deA", "FPL Harry": "UCcPWnCj5AKC19HaySZjb25g"}
+CHANNELS = {"Let's Talk FPL": "UCxeOc7eFxq37yW_Nc-69deA", "FPL Harry": "UCcPWnCj5AKC19HaySZjb25g",
+            "FPL Mate": "UCweDAlFm2LnVcOqaFU4_AGA", "FPL Focal": "UC72QokPHXQ9r98ROfNZmaDw",
+            "FPL Raptor": "UC54QLWzsMifTRjNQ02z5pCw", "FPL Family": "UCDG_EqOaaO1SSxEMZwfrSkg"}
 FEED = "https://www.youtube.com/feeds/videos.xml?channel_id="
 OVERALL = 314                                 # FPL's league of every manager
 TOP = 50
@@ -65,14 +67,14 @@ def read_feed(xml, channel):
             for e in ET.fromstring(xml).findall("a:entry", ns)]
 
 
-def videos(limit=8):
-    """Newest videos. A channel that can't be reached is skipped."""
+def videos(limit=10, each=2):
+    """Newest videos, at most two per channel. A channel that can't be reached is skipped."""
     found = []
     for channel, code in CHANNELS.items():
         request = urllib.request.Request(FEED + code, headers={"User-Agent": "Mozilla/5.0 (fpl-tool)"})
         try:
             with urllib.request.urlopen(request, timeout=20) as reply:
-                found += read_feed(reply.read(), channel)
+                found += read_feed(reply.read(), channel)[:each]
         except (OSError, ET.ParseError) as error:
             print(f"     No videos from {channel}: {error}")
     return sorted(found, key=lambda v: v["date"], reverse=True)[:limit]
