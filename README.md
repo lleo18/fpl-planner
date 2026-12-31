@@ -38,7 +38,8 @@ FPL shows a squad publicly only after the deadline. The tool reads it from FPL t
 
 ## Expert tips
 The tips and team news are in `config/tips.json`. Each needs a player, a name, a date and a link, or it is left out.
-They are short summaries in our own words. The top 50 managers' squads and new YouTube videos refresh by themselves.
+They are short summaries in our own words. Claude updates them a day
+before and an hour before each deadline. The top 50 managers' squads and new YouTube videos refresh by themselves.
 
 ## Limits
 - Expert tips don't change the predictions.
