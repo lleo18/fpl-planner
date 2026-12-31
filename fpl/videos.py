@@ -15,8 +15,10 @@ from datetime import datetime, timedelta, timezone
 from . import settings as S
 
 STORE = S.ROOT / "data" / "videos"
-MODEL = "gemini-3.8-flash"
-URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
+MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]    # the next one is used when one is busy
+URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
+BUSY = {429, 500, 503, 504}
+MINUTES = 6                                              # stop starting new requests after this
 PER_RUN, PER_DAY, PER_VIDEO = 2, 10, 12
 SKIP = re.compile(r"#|\blive\b|stream|wrapped", re.I)     # shorts, and streams that last for hours
 KINDS = ["buy", "hold", "sell", "avoid", "captain"]
@@ -34,17 +36,28 @@ SHAPE = {"type": "OBJECT", "required": ["gameweek", "tips"], "properties": {
                        "reason": TEXT, "seconds": WHOLE}}}}}
 
 
-def ask(video, key):
+def ask(video, key, model=MODELS[0]):
     """Send one YouTube link to Gemini and return its answer."""
     body = {"contents": [{"parts": [{"fileData": {"fileUri": video["url"]}}, {"text": PROMPT}]}],
             "generationConfig": {"responseMimeType": "application/json", "responseSchema": SHAPE,
                                  "mediaResolution": "MEDIA_RESOLUTION_LOW", "temperature": 0}}
-    request = urllib.request.Request(URL, json.dumps(body).encode(), {
+    request = urllib.request.Request(URL.format(model), json.dumps(body).encode(), {
         "Content-Type": "application/json", "x-goog-api-key": key})
-    with urllib.request.urlopen(request, timeout=240) as reply:
+    with urllib.request.urlopen(request, timeout=150) as reply:
         parts = json.load(reply)["candidates"][0]["content"]["parts"]
     answer = json.loads("".join(p.get("text", "") for p in parts if not p.get("thought")))
     return dict(gameweek=int(answer["gameweek"]), tips=list(answer["tips"]))
+
+
+def ask_any(video, key, stop):
+    """Try each model in turn while Google says the one before is busy."""
+    for model in MODELS:
+        try:
+            return ask(video, key, model)
+        except urllib.error.HTTPError as error:
+            if error.code not in BUSY or model == MODELS[-1] or time.time() > stop:
+                raise
+            print(f"     {model} is busy, trying the next one")
 
 
 def explain(error):
@@ -102,16 +115,17 @@ def tips(videos, gw, people):
     STORE.mkdir(parents=True, exist_ok=True)
     today = sum(time.time() - f.stat().st_mtime < 86400 for f in STORE.glob("*.json"))
     room, found = min(PER_RUN, PER_DAY - today), []
+    stop = time.time() + MINUTES * 60
     for video in videos:
         if SKIP.search(video["title"]) or video["date"] < oldest:
             continue
         saved = STORE / f"{video['url'].split('=')[-1]}.json"
         failed = saved.with_suffix(".failed")               # one line per try, gives up after three
         tries = len(failed.read_text().splitlines()) if failed.exists() else 0
-        if not saved.exists() and key and room > 0 and tries < 3:
+        if not saved.exists() and key and room > 0 and tries < 3 and time.time() < stop:
             room -= 1
             try:
-                saved.write_text(json.dumps(ask(video, key)), encoding="utf-8")
+                saved.write_text(json.dumps(ask_any(video, key, stop)), encoding="utf-8")
                 print(f"     Read video: {video['channel']}")
             except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
                 why, video_problem = explain(error)
@@ -119,5 +133,10 @@ def tips(videos, gw, people):
                 if video_problem:
                     failed.write_text("x\n" * (tries + 1))
         if saved.exists():
-            found += rows(video, json.loads(saved.read_text(encoding="utf-8")), gw, people)
+            answer = json.loads(saved.read_text(encoding="utf-8"))
+            good = rows(video, answer, gw, people)
+            print(f"     {video['channel']}, GW{answer['gameweek']}: {len(good)} of {len(answer['tips'])} tips kept")
+            for tip in good:
+                print(f"       {tip['url'].split('&t=')[-1]:>6} {tip['kind']} {tip['name']}: {tip['text']}")
+            found += good
     return found
