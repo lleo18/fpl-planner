@@ -28,6 +28,7 @@ tab and turn the workflow back on.
 | `fpl/optimise.py` | Plans transfers with linear programming |
 | `fpl/myteam.py` | Reads your squad (it can't change it) |
 | `fpl/experts.py` | Collects expert tips, new videos and the top 50 managers' squads |
+| `fpl/videos.py` | Picks tips out of FPL videos with Google's Gemini (optional) |
 | `fpl/run.py` | Runs everything in order |
 | `web/` | The web app: plain HTML and JavaScript |
 | `config/my_team.json` | Your squad, selling prices, bank and free transfers |
@@ -40,6 +41,9 @@ FPL shows a squad publicly only after the deadline. The tool reads it from FPL t
 The tips and team news are in `config/tips.json`. Each needs a player, a name, a date and a link, or it is left out.
 They are short summaries in our own words. Claude updates them a day
 before and an hour before each deadline. The top 50 managers' squads and new YouTube videos refresh by themselves.
+
+Tips from what is said in videos need a free Gemini key from https://aistudio.google.com/apikey. Save it on GitHub under
+Settings > Secrets and variables > Actions as `GEMINI_KEY`. Never put it in a file: this project is public.
 
 ## Limits
 - Expert tips don't change the predictions.

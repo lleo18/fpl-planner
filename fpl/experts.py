@@ -67,8 +67,8 @@ def read_feed(xml, channel):
             for e in ET.fromstring(xml).findall("a:entry", ns)]
 
 
-def videos(limit=10, each=2):
-    """Newest videos, at most two per channel. A channel that can't be reached is skipped."""
+def videos(each=6):
+    """Newest videos, at most six per channel. A channel that can't be reached is skipped."""
     found = []
     for channel, code in CHANNELS.items():
         request = urllib.request.Request(FEED + code, headers={"User-Agent": "Mozilla/5.0 (fpl-tool)"})
@@ -77,7 +77,17 @@ def videos(limit=10, each=2):
                 found += read_feed(reply.read(), channel)[:each]
         except (OSError, ET.ParseError) as error:
             print(f"     No videos from {channel}: {error}")
-    return sorted(found, key=lambda v: v["date"], reverse=True)[:limit]
+    return sorted(found, key=lambda v: v["date"], reverse=True)
+
+
+def shown(found, limit=10, each=2):
+    """The videos to list on the page: the newest, at most two per channel."""
+    out, count = [], Counter()
+    for video in found:
+        count[video["channel"]] += 1
+        if count[video["channel"]] <= each:
+            out.append(video)
+    return out[:limit]
 
 
 def top_managers(gw, elements):

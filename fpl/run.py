@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from . import backtest, experts, history, model, myteam, optimise, sources
+from . import backtest, experts, history, model, myteam, optimise, sources, videos
 from . import settings as S
 
 PARTS = {"pts_minutes": "minutes", "pts_goals": "goals", "pts_assists": "assists",
@@ -87,7 +87,10 @@ def main():
             week["stay"] = same["points"]
 
     print("     Collecting expert tips")
-    expert = dict(tips=experts.tips(set(pool.player)), videos=experts.videos(),
+    seen = experts.videos()
+    people = list(zip(pool.player, pool.name.fillna(""), pool.full_name, pool.team.map(teams.name)))
+    expert = dict(tips=experts.tips(set(pool.player)), videos=experts.shown(seen),
+                  spoken=videos.tips(seen, next_gw, people),
                   top=experts.top_managers(next_gw - 1, elements))
 
     print("5/5  Writing files for the web app and Power BI")

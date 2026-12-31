@@ -28,7 +28,14 @@ jobs:
           path: data/raw/vaastav      # past seasons never change
           key: past-seasons-1
       - run: pip install -r requirements.txt
+      - uses: actions/cache@v6
+        with:
+          path: data/videos           # each video is read only once
+          key: videos-${{ github.run_id }}
+          restore-keys: videos-
       - run: python -m fpl.run
+        env:
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}     # optional, for tips from videos
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
