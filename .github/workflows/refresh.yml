@@ -1,0 +1,44 @@
+# Runs the tool on GitHub's computers every hour and puts the planner online.
+name: Refresh planner
+on:
+  schedule:
+    - cron: "23 * * * *"        # 23 minutes past every hour (UTC)
+  workflow_dispatch:            # adds a "Run workflow" button
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: planner
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/cache@v6
+        with:
+          path: data/raw/vaastav      # past seasons never change
+          key: past-seasons-1
+      - run: pip install -r requirements.txt
+      - run: python -m fpl.run
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+  deploy:
+    needs: build
+    if: ${{ !github.event.repository.private }}     # free hosting needs a public project
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - id: site
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,66 @@
+import numpy as np
+import pandas as pd
+
+from fpl import myteam, optimise
+from fpl.model import availability, poisson
+
+DAY = pd.Timedelta(days=1)
+NOW = pd.Timestamp("2026-12-31 12:00", tz="UTC")
+
+
+def test_selling_price_gives_half_of_the_rise():
+    assert myteam.selling_price(7.5, 7.8) == 7.6
+    assert myteam.selling_price(7.5, 7.6) == 7.5
+    assert myteam.selling_price(7.5, 7.2) == 7.2
+
+
+def test_free_transfers_replay():
+    week = lambda gw, n: {"event": gw, "event_transfers": n}
+    assert myteam.free_transfers([week(1, 0), week(2, 0), week(3, 1)], [], 4) == 2
+    assert myteam.free_transfers([week(g, 0) for g in range(1, 10)], [], 10) == 5
+    assert myteam.free_transfers([week(1, 0), week(2, 3)], [], 3) == 1            # a hit
+    wc = [{"event": 3, "name": "wildcard"}]
+    assert myteam.free_transfers([week(1, 0), week(2, 0), week(3, 9)], wc, 4) == 2
+
+
+def test_team_from_api(monkeypatch):
+    replies = {
+        "event/18/picks/": {"active_chip": None, "entry_history": {"bank": 5}, "picks": [
+            {"element": 1, "is_captain": True, "is_vice_captain": False},
+            {"element": 2, "is_captain": False, "is_vice_captain": True}]},
+        "history/": {"current": [{"event": 1, "event_transfers": 0},
+                                 {"event": 2, "event_transfers": 1}], "chips": []},
+        "transfers/": [{"element_in": 2, "element_in_cost": 60, "time": "2026-09-01"}]}
+    monkeypatch.setattr(myteam, "api", lambda path: replies[path.split("/", 2)[2]])
+    team = myteam.from_api(18, {1: dict(code=11, now_cost=54, cost_change_start=4),
+                                2: dict(code=22, now_cost=63, cost_change_start=0)})
+    assert [p["sell"] for p in team["squad"]] == [5.2, 6.1]
+    assert team["bank"] == 0.5 and team["gw"] == 19
+
+
+def test_availability():
+    kicks = [NOW + 2 * DAY, NOW + 6 * DAY, NOW + 17 * DAY]
+    assert list(availability("d", 75, "Knock", kicks, NOW))[0] == 0.75
+    assert list(availability("s", 0, "Suspended until 5 Jan", kicks, NOW)) == [0, 1, 1]
+    assert list(availability("i", 0, "Knee injury - Expected back 16 Jan", kicks, NOW)) == [0, 0, 0.8]
+    assert availability("u", 0, "Has joined Getafe", kicks, NOW).sum() == 0
+
+
+def test_poisson_adds_to_one():
+    assert np.allclose(poisson([0.5, 1.4, 3]).sum(1), 1, atol=1e-4)
+
+
+def test_plan_is_legal():
+    rng = np.random.default_rng(1)
+    pos = ["GKP"] * 12 + ["DEF"] * 30 + ["MID"] * 30 + ["FWD"] * 18
+    players = {i: dict(pos=p, team=i % 20, price=round(4 + rng.random() * 6, 1)) for i, p in enumerate(pos)}
+    points = {i: {g: rng.random() * 6 for g in (1, 2, 3)} for i in players}
+    squad = [0, 1, 12, 13, 14, 15, 16, 42, 43, 44, 45, 46, 72, 73, 74]
+    weeks = optimise.plan(players, points, [1, 2, 3], squad, {}, 1.0, 1)
+    now = set(squad)
+    for w in weeks:
+        now = (now - set(w["out"])) | set(w["buy"])
+        assert len(now) == 15 and set(w["xi"]) <= now and len(w["xi"]) == 11 and w["bank"] >= -1e-6
+        assert [sum(players[i]["pos"] == p for i in now) for p in ("GKP", "DEF", "MID", "FWD")] == [2, 5, 5, 3]
+        teams = [players[i]["team"] for i in now]
+        assert max(teams.count(t) for t in teams) <= 3

@@ -1,0 +1,114 @@
+{
+ "gw": 19,
+ "bank": 0.1,
+ "free_transfers": 2,
+ "chip": "triple captain",
+ "source": "FPL, with captain and chip from your Hub screenshot of 31 Dec 2026",
+ "squad": [
+  {
+   "player": 154561,
+   "name": "Raya",
+   "sell": 6.1,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 522047,
+   "name": "Muharemović",
+   "sell": 5.3,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 465730,
+   "name": "De Cuyper",
+   "sell": 5.5,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 463981,
+   "name": "Hill",
+   "sell": 5.9,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 494595,
+   "name": "Wirtz",
+   "sell": 7.9,
+   "captain": true,
+   "vice": false
+  },
+  {
+   "player": 222531,
+   "name": "Gibbs-White",
+   "sell": 7.9,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 244850,
+   "name": "Rogers",
+   "sell": 7.8,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 60307,
+   "name": "Groß",
+   "sell": 6.2,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 614071,
+   "name": "Manzambi",
+   "sell": 6.2,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 223094,
+   "name": "Haaland",
+   "sell": 15.7,
+   "captain": false,
+   "vice": true
+  },
+  {
+   "player": 517052,
+   "name": "N.Jackson",
+   "sell": 6.8,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 457569,
+   "name": "Petrović",
+   "sell": 4.5,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 444102,
+   "name": "Evanilson",
+   "sell": 6.5,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 469142,
+   "name": "Van Hecke",
+   "sell": 5.1,
+   "captain": false,
+   "vice": false
+  },
+  {
+   "player": 108416,
+   "name": "Egan",
+   "sell": 3.9,
+   "captain": false,
+   "vice": false
+  }
+ ]
+}

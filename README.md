@@ -1,0 +1,46 @@
+# FPL planner
+
+One set of predictions, two ways to use it: a web app for planning your team, and tables for Power BI.
+
+    download  ->  predict  ->  plan transfers  ->  web app (web\index.html)
+                                               ->  Power BI tables (data\powerbi)
+
+## Start on Windows
+1. Install Python from https://www.python.org/downloads/windows/ if you don't have it.
+2. Unzip this folder to `C:\fpl-tool`.
+3. Double-click `run.bat`. The first run downloads a few seasons of data and takes a few minutes.
+
+Run it again whenever you want fresh numbers. For Power BI, follow `powerbi\GUIDE.md`.
+
+## Online version
+`.github/workflows/refresh.yml` runs the tool on GitHub every hour and puts `web/` online with GitHub Pages.
+GitHub pauses scheduled runs after 60 days without a change to the project. If that happens, open the Actions
+tab and turn the workflow back on.
+
+## Files, in reading order
+| File | What it does |
+|---|---|
+| `fpl/settings.py` | Your team ID, scoring rules and model settings |
+| `fpl/sources.py` | Downloads the data |
+| `fpl/history.py` | Makes one row per player per match |
+| `fpl/model.py` | Predicts points |
+| `fpl/backtest.py` | Tests predictions on gameweeks already played |
+| `fpl/optimise.py` | Plans transfers with linear programming |
+| `fpl/myteam.py` | Reads your squad (it can't change it) |
+| `fpl/run.py` | Runs everything in order |
+| `web/` | The web app: plain HTML and JavaScript |
+| `config/my_team.json` | Your squad, selling prices, bank and free transfers |
+
+## Your squad
+FPL shows a squad publicly only after the deadline. The tool reads it from FPL then. Before the deadline it uses
+`config/my_team.json`, and you can try changes in the web app.
+
+## Limits
+- Predictions don't know line-ups, press conferences or a new manager's plans.
+- Opponents are rated on attack and defence, not by playing position: that was tested and didn't improve predictions.
+- Bonus points use past bonus, so this season's rule changes show up gradually.
+- The transfer plan makes at most two transfers a gameweek and doesn't plan chips.
+
+## Data
+[FPL Core Insights](https://github.com/olbauday/FPL-Core-Insights) and
+[vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League).

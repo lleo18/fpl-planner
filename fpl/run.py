@@ -1,0 +1,172 @@
+"""Runs every step: download, predict, plan, and write the files that the web
+app and Power BI read.   python -m fpl.run
+"""
+import json
+from datetime import datetime, timezone
+
+import numpy as np
+import pandas as pd
+
+from . import backtest, history, model, myteam, optimise, sources
+from . import settings as S
+
+PARTS = {"pts_minutes": "minutes", "pts_goals": "goals", "pts_assists": "assists",
+         "pts_cs": "clean sheet", "pts_conceded": "goals conceded", "pts_saves": "saves",
+         "pts_defcon": "defensive actions", "pts_bonus": "bonus", "pts_cards": "cards",
+         "pts_record": "opponent record"}
+
+
+def player_pool(snaps, matches, live):
+    """One row per player with today's price, ownership and injury news."""
+    s = snaps[snaps.gw == snaps.gw.max()].drop_duplicates("player")
+    clubs = sources.core(S.SEASON, "players.csv", 6).set_index("player_code").team_code
+    pool = pd.DataFrame({
+        "player": s.player, "id": s.id, "name": s.web_name,
+        "full_name": s.first_name.fillna("") + " " + s.second_name.fillna(""),
+        "pos": s.pos, "price": s.now_cost, "owned": s.selected_by_percent, "status": s.status,
+        "chance": s.chance_of_playing_next_round, "news": s.news.fillna(""), "form": s.form,
+        "total": s.total_points, "ppg": s.points_per_game, "season_minutes": s.minutes,
+        "season_xg": s.expected_goals, "season_xa": s.expected_assists})
+    # season totals: the snapshot holds single-gameweek values for these
+    season = matches[matches.season == S.SEASON].groupby("player")
+    for col, stat in (("season_minutes", "minutes"), ("season_xg", "xg"), ("season_xa", "xa"), ("total", "points")):
+        pool[col] = pool.player.map(season[stat].sum())
+    pool["starts"] = pool.player.map(season.starts.sum())
+    pool["team"] = pool.player.map(clubs)
+    if live:
+        e = pd.DataFrame(live["elements"]).set_index("code")
+        for col, key in (("status", "status"), ("news", "news"), ("team", "team_code"),
+                         ("chance", "chance_of_playing_next_round")):
+            pool[col] = pool.player.map(e[key]).where(pool.player.isin(e.index), pool[col])
+        pool["price"] = pool.player.map(e.now_cost / 10).fillna(pool.price)
+        pool["owned"] = pd.to_numeric(pool.player.map(e.selected_by_percent)).fillna(pool.owned)
+    return pool.dropna(subset=["team"]).astype({"team": int}).reset_index(drop=True)
+
+
+def main():
+    now = pd.Timestamp(datetime.now(timezone.utc))
+    print("1/5  Downloading data")
+    matches, fix, snaps = history.build()
+    live = sources.api("bootstrap-static/")
+    print("     Live FPL prices and news:", "yes" if live else "not reachable, using the latest copy")
+    teams = sources.core(S.SEASON, "teams.csv").set_index("code")
+    weeks = sources.core(S.SEASON, "gameweek_summaries.csv", 6).sort_values("id")
+    deadlines = dict(zip(weeks.id, pd.to_datetime(weeks.deadline_time, utc=True, format="ISO8601")))
+    if live:
+        deadlines = {e["id"]: pd.Timestamp(e["deadline_time"]) for e in live["events"]}
+    next_gw = min((g for g, t in deadlines.items() if t > now), default=38)
+    gws = list(range(next_gw, min(38, next_gw + S.HORIZON - 1) + 1))
+
+    print(f"2/5  Predicting gameweeks {gws[0]}-{gws[-1]}")
+    pool = player_pool(snaps, matches, live)
+    upcoming = fix[fix.gw.isin(gws) & ~fix.done]
+    pred, strength = model.predict(matches, upcoming, now, pool, edge_weight=S.RECORD_WEIGHT)
+
+    print("3/5  Testing the model on past gameweeks")
+    test = backtest.walk(matches, fix, snaps, S.SEASON, range(4, int(snaps.gw.max()) + 1))
+    scores = backtest.report(test)
+
+    print("4/5  Planning transfers")
+    elements = {e["id"]: e for e in live["elements"]} if live else None
+    team = myteam.load(next_gw, elements)
+    points = pred.groupby(["player", "gw"]).xpts.sum().unstack().fillna(0)
+    points = {p: row.to_dict() for p, row in points.iterrows()}
+    info = {r.player: dict(pos=r.pos, team=r.team, price=r.price)
+            for r in pool.itertuples() if r.player in points}
+    moves = None
+    if team:
+        squad = [p["player"] for p in team["squad"]]
+        triple = next_gw if team.get("chip") == "triple captain" and team["gw"] == next_gw else None
+        moves = optimise.plan(
+            info, points, gws[:5], squad, {p["player"]: p["sell"] for p in team["squad"]},
+            team["bank"], team["free_transfers"],
+            triple_gw=triple)
+        stay = optimise.plan(info, points, gws[:5], squad, {}, team["bank"],
+                             team["free_transfers"], triple_gw=triple, max_moves=0)
+        for week, same in zip(moves or [], stay or []):
+            week["stay"] = same["points"]
+
+    print("5/5  Writing files for the web app and Power BI")
+    record = model.opponent_record(matches)
+    record = record[record.player.isin(pool.player)]
+    write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, test, fix, strength)
+    write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength)
+    print(f"\nDone. Next deadline: gameweek {next_gw}, {deadlines[next_gw]:%d %b %H:%M} UTC")
+
+
+def write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, test, fix, strength):
+    S.OUT.mkdir(parents=True, exist_ok=True)
+    save = lambda d, name: d.to_csv(S.OUT / f"{name}.csv", index=False, encoding="utf-8")
+    t = teams.reset_index()[["code", "name", "short_name"]]
+    t.columns = ["team", "team_name", "team_short"]
+    t["attack"] = t.team.map(strength["attack"]).round(3)
+    t["defence"] = t.team.map(strength["defence"]).round(3)
+    save(t, "dim_team")
+    mine = {p["player"] for p in team["squad"]} if team else set()
+    short = teams.short_name
+    side = lambda opp, home: opp.map(short) + np.where(home.astype(bool), " (H)", " (A)")
+    p = pool.assign(club=pool.team.map(teams.name), in_my_team=pool.player.isin(mine).astype(int),
+                    label=pool.name + " (" + pool.team.map(teams.short_name) + ")")
+    save(p.drop(columns="id").round(2), "dim_player")
+    save(pd.DataFrame({"gw": list(deadlines), "deadline_utc": [d.strftime("%Y-%m-%d %H:%M:%S")
+                                                             for d in deadlines.values()]}), "dim_gameweek")
+    pred = pred.assign(opponent=side(pred.opp, pred.is_home))
+    cols = ["player", "gw", "opponent", "team", "opp", "is_home", "minutes", "xpts", *PARTS, "x_goals",
+            "x_assists", "cs", "team_xg", "opp_xg", "haul", "blank"]
+    save(pred[cols].rename(columns={"cs": "clean_sheet_chance", "haul": "chance_10_plus", "blank": "chance_blank"}).astype({"is_home": int}).round(3),
+         "fact_prediction")
+    m = matches[(matches.season == S.SEASON) & matches.player.isin(pool.player)]
+    m = m.assign(date=m.date.dt.strftime("%Y-%m-%d"), home=m.home.astype(int),
+                 opponent=side(m.opp, m.home))
+    save(m.drop(columns=["was_out", "pos", "team_goals", "season"]).round(3), "fact_match")
+    record = record.assign(opponent=record.opp.map(short)).dropna(subset=["opponent"])
+    save(record[["player", "opponent", "games", "points", "goals", "assists", "edge"]].round(2),
+         "fact_vs_opponent")
+    save(test[["player", "gw", "xpts", "points", "fpl", "xmin", "minutes"]].round(2),
+         "fact_model_test")
+
+
+def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength):
+    keep = pool[(pool.status != "u") | pool.player.isin(
+        [p["player"] for p in team["squad"]] if team else [])]
+    code = teams.short_name.to_dict()
+    r1, r2 = (lambda x: round(float(x), 1)), (lambda x: round(float(x), 2))
+    by_player = dict(tuple(pred.groupby("player")))
+    rec = {k: d for k, d in record.groupby("player")}
+    recent = {k: d.tail(8) for k, d in matches[matches.season == S.SEASON].groupby("player")}
+    players = []
+    for p in keep.itertuples():
+        if p.player not in by_player:
+            continue
+        games = [[int(x.gw), code[x.opp], int(x.is_home), r2(x.xpts), round(x.minutes)]
+                 + [r2(getattr(x, c)) for c in PARTS] + [r2(x.haul), r2(x.blank)] for x in by_player[p.player].itertuples()]
+        opponents = {g[1] for g in games}
+        vs = [[code[x.opp], int(x.games), r1(x.points), int(x.goals), int(x.assists), r2(x.edge)]
+              for x in rec[p.player].itertuples() if code.get(x.opp) in opponents
+              ] if p.player in rec else []
+        last = [[int(x.gw), code[x.opp], int(x.home), round(x.points), round(x.minutes),
+                 round(x.goals), r2(x.xg), round(x.assists)]
+                for x in recent[p.player].itertuples()] if p.player in recent else []
+        players.append(dict(
+            id=int(p.player), n=p.name if isinstance(p.name, str) else p.full_name, f=p.full_name,
+            t=code[p.team], p=p.pos, c=r1(p.price), o=r1(p.owned), s=p.status, news=p.news or "",
+            tot=int(p.total), st=int(p.starts or 0), mins=int(p.season_minutes or 0),
+            xg=r1(p.season_xg), xa=r1(p.season_xa), g=games, vs=vs, last=last))
+    sides = pred.drop_duplicates(["team", "gw", "opp"]).sort_values("date")
+    fx = {code[t]: [[int(x.gw), code[x.opp], int(x.is_home), r2(x.team_xg), r2(x.cs)]
+                    for x in d.itertuples()] for t, d in sides.groupby("team")}
+    fx_teams = sorted(pred.team.unique())
+    data = dict(
+        updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), live=bool(live), gws=gws,
+        deadline=deadlines[gws[0]].strftime("%Y-%m-%dT%H:%M:%SZ"), parts=list(PARTS.values()),
+        teams={r.short_name: r.name_ for r in teams.rename(columns={"name": "name_"}).itertuples()},
+        fixtures=fx,
+        strength={code[t]: [r2(strength["attack"][t]), r2(strength["defence"][t])] for t in fx_teams},
+        players=players, team=team, plan=moves, test=json.loads(scores.to_json(orient="index")))
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=int)
+    S.WEB.mkdir(exist_ok=True)
+    (S.WEB / "data.js").write_text("window.FPL = " + text + ";\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

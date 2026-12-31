@@ -1,0 +1,9 @@
+Predicted points = SUM ( fact_prediction[xpts] )
+
+Points per £m = DIVIDE ( [Predicted points], SUM ( dim_player[price] ) )
+
+Differential score = SUMX ( dim_player, [Predicted points] * ( 1 - dim_player[owned] / 100 ) )
+
+Actual points = SUM ( fact_match[points] )
+
+Average miss = AVERAGEX ( FILTER ( fact_model_test, fact_model_test[xmin] >= 30 ), ABS ( fact_model_test[xpts] - fact_model_test[points] ) )
