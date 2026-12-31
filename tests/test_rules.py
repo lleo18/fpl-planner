@@ -30,7 +30,7 @@ def test_team_from_api(monkeypatch):
             {"element": 2, "is_captain": False, "is_vice_captain": True}]},
         "history/": {"current": [{"event": 1, "event_transfers": 0},
                                  {"event": 2, "event_transfers": 1}], "chips": []},
-        "transfers/": [{"element_in": 2, "element_in_cost": 60, "time": "2026-09-01"}]}
+        "transfers/": [{"element_in": 2, "element_in_cost": 60, "event": 2, "time": "2026-09-01"}]}
     monkeypatch.setattr(myteam, "api", lambda path: replies[path.split("/", 2)[2]])
     team = myteam.from_api(18, {1: dict(code=11, now_cost=54, cost_change_start=4),
                                 2: dict(code=22, now_cost=63, cost_change_start=0)})

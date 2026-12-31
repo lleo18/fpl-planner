@@ -39,7 +39,8 @@ def from_api(last_gw, elements):
     if not picks or not history or moves is None:
         return None
     bought = {}
-    for t in sorted(moves, key=lambda t: t["time"]):
+    undone = {c["event"] for c in history["chips"] if c["name"] == "freehit"}      # free hit buys don't stay
+    for t in sorted((t for t in moves if t["event"] not in undone), key=lambda t: t["time"]):
         bought[t["element_in"]] = t["element_in_cost"] / 10
     squad = []
     for p in picks["picks"]:

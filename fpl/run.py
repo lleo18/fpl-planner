@@ -131,15 +131,14 @@ def write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, te
 
 
 def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert):
-    keep = pool[(pool.status != "u") | pool.player.isin(
-        [p["player"] for p in team["squad"]] if team else [])]
+    start = {e["code"]: (e["now_cost"] - e["cost_change_start"]) / 10 for e in live["elements"]} if live else {}
     code = teams.short_name.to_dict()
     r1, r2 = (lambda x: round(float(x), 1)), (lambda x: round(float(x), 2))
     by_player = dict(tuple(pred.groupby("player")))
     rec = {k: d for k, d in record.groupby("player")}
     recent = {k: d.tail(8) for k, d in matches[matches.season == S.SEASON].groupby("player")}
     players = []
-    for p in keep.itertuples():
+    for p in pool.itertuples():
         if p.player not in by_player:
             continue
         games = [[int(x.gw), code[x.opp], int(x.is_home), r2(x.xpts), round(x.minutes)]
@@ -152,7 +151,7 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
                  round(x.goals), r2(x.xg), round(x.assists)]
                 for x in recent[p.player].itertuples()] if p.player in recent else []
         players.append(dict(
-            id=int(p.player), n=p.name if isinstance(p.name, str) else p.full_name, f=p.full_name,
+            id=int(p.player), e=int(p.id), sp=start.get(p.player), n=p.name if isinstance(p.name, str) else p.full_name, f=p.full_name,
             t=code[p.team], p=p.pos, c=r1(p.price), o=r1(p.owned), s=p.status, news=p.news or "",
             tot=int(p.total), st=int(p.starts or 0), mins=int(p.season_minutes or 0),
             xg=r1(p.season_xg), xa=r1(p.season_xa), g=games, vs=vs, last=last))
@@ -166,7 +165,7 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
         teams={r.short_name: r.name_ for r in teams.rename(columns={"name": "name_"}).itertuples()},
         fixtures=fx,
         strength={code[t]: [r2(strength["attack"][t]), r2(strength["defence"][t])] for t in fx_teams},
-        players=players, team=team, plan=moves, expert=expert, test=json.loads(scores.to_json(orient="index")))
+        players=players, team=team, entry=S.ENTRY_ID, owner=S.OWNER, plan=moves, expert=expert, test=json.loads(scores.to_json(orient="index")))
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=int)
     S.WEB.mkdir(exist_ok=True)
     (S.WEB / "data.js").write_text("window.FPL = " + text + ";\n", encoding="utf-8")
