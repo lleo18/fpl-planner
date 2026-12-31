@@ -25,6 +25,10 @@ async function read(path) {
 export default {
   async fetch(request) {
     const origin = request.headers.get("Origin") || "";
+    if (!origin && new URL(request.url).pathname === "/" && !new URL(request.url).search) {      // opened in a browser: a quick check
+      const answer = await read("entry/1/");
+      return new Response(answer.startsWith('{"error"') ? "The service runs, but FPL didn't answer: " + answer : "It works. FPL answered.", {headers: {"Content-Type": "text/plain; charset=utf-8"}});
+    }
     if (!SITES.some(site => site.test(origin))) return new Response("Only for the FPL planner", {status: 403});
     const headers = {"Access-Control-Allow-Origin": origin, "Vary": "Origin", "Content-Type": "application/json; charset=utf-8"};
     const paths = new URL(request.url).searchParams.getAll("path");
