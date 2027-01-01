@@ -1,5 +1,5 @@
 "use strict";
-/* The Live page: your squad with points as they come in, and a Teksti-TV screen next to it.
+/* The Live page: your squad with points as they come in, and a Text TV screen next to it.
    app.js passes in what it already knows (players, chosen team, how to ask FPL) and calls view(), click() and start(). */
 window.FPLLiveView = app => {
   const {esc, byE, clubs, ask, shirt} = app, MINUTE = 6e4, TYPE = ["", "GKP", "DEF", "MID", "FWD"];
@@ -41,12 +41,12 @@ window.FPLLiveView = app => {
     const v = V; if (!v?.data || !id || v.league?.id === +id) return;
     const job = v.league = {id: +id, busy: true}; v.rivals = null; app.render();
     try {
-      const [table] = await ask([`leagues-classic/${id}/standings/?page_standings=1`]); if (broken(table)) throw 0;
+      const table = await app.standings(id); if (broken(table)) throw 0;
       const rows = table.standings.results.filter(r => r.entry !== v.entry), from = table.league.start_event || 1;
       const got = await ask(rows.flatMap(r => [`entry/${r.entry}/event/${v.gw}/picks/`, `entry/${r.entry}/history/`]));
       if (v.league !== job) return;
       v.rivals = rows.map((r, i) => ({entry: r.entry, team: r.entry_name, name: r.player_name, picks: got[2 * i], history: got[2 * i + 1]})).filter(r => !broken(r.picks) && !broken(r.history));
-      v.league = {id: +id, from, name: table.league.name, more: table.standings.has_next, gone: rows.length - v.rivals.length};
+      v.league = {id: +id, from, name: table.league.name, more: table.standings.has_next, top: table.standings.results.length, gone: rows.length - v.rivals.length};
     } catch { if (v.league === job) v.league = {id: +id, error: "FPL didn't send this league. Try again in a few minutes."}; }
     if (V === v && app.open()) app.render();
   }
@@ -97,22 +97,23 @@ window.FPLLiveView = app => {
     return rows.sort((a, b) => b.total - a.total || b.s.points - a.s.points);
   }
   const move = r => r.rank < r.was ? `<span class="tt-good" title="Up ${r.was - r.rank}">▲${r.was - r.rank}</span>` : r.rank > r.was ? `<span class="tt-bad" title="Down ${r.rank - r.was}">▼${r.rank - r.was}</span>` : `<span class="tt-c" title="No change">=</span>`;
-  const needLeague = () => !V.league ? `<p>Choose a mini-league above this screen.</p>` : V.league.busy ? `<p>Getting the squads in this league…</p>` : V.league.error ? `<p class="tt-bad">${esc(V.league.error)}</p>` : !V.rivals.length ? `<p>Nobody else here has a squad this gameweek.</p>` : "";
+  const chooser = () => { const list = app.leagues(); return list?.length ? `<label class="tt-pick">Mini-league<select id="livelg">${[...(V.league ? [] : [["", "Choose a league"]]), ...list].map(([k, t]) => `<option value="${k}"${k === V.league?.id ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>` : ""; };
+  const needLeague = () => !V.league ? `<p>${!app.leagues() ? "Getting your mini-leagues…" : app.leagues().length ? "Choose a mini-league." : `You aren't in a mini-league with ${app.most} managers or fewer.`}</p>` : V.league.busy ? `<p>Getting the squads in this league…</p>` : V.league.error ? `<p class="tt-bad">${esc(V.league.error)}</p>` : !V.rivals.length ? `<p>Nobody else here has a squad this gameweek.</p>` : "";
   function table() {
-    return needLeague() || `<p class="tt-c">${esc(V.league.name)}</p><table class="tt-table"><thead><tr><th>#</th><th><span class="vh">Change</span></th><th>Team</th><th>Left</th><th>GW</th><th>Total</th></tr></thead><tbody>${standings().map(r => `<tr class="${r.me ? "tt-you" : ""}"><td>${r.rank}</td><td>${move(r)}</td><td><span class="tt-cut">${esc(r.team)}</span></td><td>${r.s.playing + r.s.toPlay}</td><td>${r.s.points}</td><td>${r.total}</td></tr>`).join("")}</tbody></table><p class="tt-c">Left: players who still have minutes to come. Expected bonus and automatic subs are included.${V.league.more ? " Top 50 and you." : ""}${V.league.gone ? ` ${V.league.gone} without a squad left out.` : ""}</p>`;
+    return chooser() + (needLeague() || `<table class="tt-table"><thead><tr><th>#</th><th><span class="vh">Change</span></th><th>Team</th><th>Left</th><th>GW</th><th>Total</th></tr></thead><tbody>${standings().map(r => `<tr class="${r.me ? "tt-you" : ""}"><td>${r.rank}</td><td>${move(r)}</td><td><span class="tt-cut">${esc(r.team)}</span></td><td>${r.s.playing + r.s.toPlay}</td><td>${r.s.points}</td><td>${r.total}</td></tr>`).join("")}</tbody></table><p class="tt-c">Left: players who still have minutes to come. Expected bonus and automatic subs are included.${V.league.more ? ` Top ${V.league.top} and you.` : ""}${V.league.gone ? ` ${V.league.gone} without a squad left out.` : ""}</p>`);
   }
   function cheer() {
-    const stop = needLeague(); if (stop) return stop;
+    const stop = needLeague(); if (stop) return chooser() + stop;
     const {help, hurt} = FPLLive.cheer(V.me, V.rivals.map(r => FPLLive.score(r.picks, V.all)), V.all);
     const row = (x, good) => { const p = V.all.get(x.id), f = p.matches.find(m => m.state !== "done").f;
       return `<div class="tt-item"><p class="tt-meta"><span><b class="${good ? "tt-good" : "tt-bad"}">${name(x.id)}</b> ${clubs[f.team_h]}–${clubs[f.team_a]}</span><span>${clock(f)}</span></p><p>${x.what === "goal" ? "Goal" : "Clean sheet"}: ${x.swings.slice(0, 3).map(([d, n]) => `${plus(d)} on ${n}`).join(", ")}</p></div>`; };
-    if (!help.length && !hurt.length) return `<p>No player left who changes anything between you and the others. Go to sleep.</p>`;
-    return `<p class="tt-c">Points you gain or lose on the ${many(V.rivals.length, "rival")} in ${esc(V.league.name)}</p><h4 class="tt-good">Shout for these</h4>${help.slice(0, 7).map(x => row(x, 1)).join("") || "<p>Nobody. It is a long evening.</p>"}<h4 class="tt-bad">Hide behind the sofa</h4>${hurt.slice(0, 7).map(x => row(x)).join("") || "<p>Nobody can hurt you. Enjoy it.</p>"}`;
+    if (!help.length && !hurt.length) return chooser() + `<p>No player left who changes anything between you and the others. Go to sleep.</p>`;
+    return chooser() + `<p class="tt-c">Points you gain or lose on the ${many(V.rivals.length, "rival")} in ${esc(V.league.name)}</p><h4 class="tt-good">Shout for these</h4>${help.slice(0, 7).map(x => row(x, 1)).join("") || "<p>Nobody. It is a long evening.</p>"}<h4 class="tt-bad">Hide behind the sofa</h4>${hurt.slice(0, 7).map(x => row(x)).join("") || "<p>Nobody can hurt you. Enjoy it.</p>"}`;
   }
   const PAGES = [[201, "Squad news", "r", news], [202, "Matches", "g", matches], [203, "League", "y", table], [204, "Cheer for", "c", cheer]];
   const stamp = () => new Date().toLocaleString("en-GB", {weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"}).replace(",", "");
   const screen = () => { const [n, title, , body] = PAGES.find(p => p[0] === page);
-    return `<section class="tt" aria-label="Teksti-TV"><p class="tt-top"><span id="tt-no">${digits ? digits.padEnd(3, "-") : n}</span><span>TEKSTI-TV</span><span id="tt-clock">${stamp()}</span></p><h3 class="tt-title">${title}</h3><div class="tt-body">${body()}</div><div class="tt-keys">${PAGES.map(([k, t, c]) => `<button class="tt-${c}" data-ttx="${k}" aria-pressed="${k === page}">${t}</button>`).join("")}</div></section>`; };
+    return `<section class="tt" aria-label="Text TV"><p class="tt-top"><span id="tt-no">${digits ? digits.padEnd(3, "-") : n}</span><span>TEXT TV</span><span id="tt-clock">${stamp()}</span></p><h3 class="tt-title">${title}</h3><div class="tt-body">${body()}</div><div class="tt-keys">${PAGES.map(([k, t, c]) => `<button class="tt-${c}" data-ttx="${k}" aria-pressed="${k === page}">${t}</button>`).join("")}</div></section>`; };
 
   /* ---------- the pitch ---------- */
   function card(p) {
@@ -135,7 +136,8 @@ window.FPLLiveView = app => {
     if (V?.entry !== entry) setTimeout(update);
     if (V?.entry !== entry || !V.data) return wrap(V?.error && V.entry === entry ? `<p class="hint" role="alert">${V.error === "old" ? "Live isn't switched on yet. The service that fetches FPL data needs its new version first." : V.error === "down" ? esc(app.down) : esc(V.error)}</p>` : `<p role="status">Getting live points…</p>`);
     const me = V.me, on = V.data.fixtures.some(f => f.started && !f.finished_provisional), over = V.data.fixtures.every(f => f.finished_provisional || !f.kickoff_time);
-    const list = app.leagues(), lg = V.league, r = lg && V.rivals?.length ? standings().find(r => r.me) : null, xi = me.rows.slice(0, 11);
+    app.leagues();                                          // starts fetching your leagues, for your place at the top
+    const lg = V.league, r = lg && V.rivals?.length ? standings().find(r => r.me) : null, xi = me.rows.slice(0, 11);
     return `<div class="band"><div class="team"><section class="left"><div class="bar">
       <div class="fig"><b>${me.points}</b>points, GW${V.gw}</div><div class="fig"><b>${me.extra}</b>of them expected bonus</div>
       <div class="fig"><b>${me.playing} / ${me.toPlay}</b>playing now / to play</div>
@@ -144,7 +146,7 @@ window.FPLLiveView = app => {
       <div class="field-of-play">${[1, 2, 3, 4].map(t => `<div class="line">${xi.filter(p => p.type === t).map(card).join("")}</div>`).join("")}</div>
       <div class="bench"><div class="small" style="padding-left:6px">Bench${me.chip === "bboost" ? ", counted with bench boost" : ""}</div><div class="line">${me.rows.slice(11).map(card).join("")}</div></div>
       <p class="small" style="margin-top:12px">${on ? "Updates every minute while matches are on." : over ? "All matches are finished." : "Updates by itself once matches start."} Last update ${time(V.at)}.${me.cost ? ` Your −${me.cost} for transfers is taken off.` : ""} FPL's points can lag behind the match, and bonus and substitutions are our estimate until FPL confirms them. Tap a player to see where the points come from.</p>
-      </section><section class="right">${list.length ? `<label class="field" style="margin-bottom:12px">Mini-league<select id="livelg" data-livelg>${[["", "Choose a league"], ...list].map(([k, t]) => `<option value="${k}"${k === lg?.id ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>` : ""}${screen()}</section></div></div>`;
+      </section><section class="right">${screen()}</section></div></div>`;
   }
   const go = n => { page = n; digits = ""; app.render(); };
   document.addEventListener("keydown", e => {                // type a page number, like on the remote
