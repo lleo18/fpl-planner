@@ -3,7 +3,7 @@
    app.js passes in what it already knows (players, chosen team, how to ask FPL) and calls view(), click() and start(). */
 window.FPLLiveView = app => {
   const {esc, byE, clubs, ask, shirt} = app, MINUTE = 6e4, TYPE = ["", "GKP", "DEF", "MID", "FWD"];
-  let V = null, timer = 0, page = 201, digits = "";          // V: everything fetched for the team on screen
+  let V = null, timer = 0, page = 201, digits = "", all = false;          // V: everything fetched for the team on screen
   const who = id => byE.get(id) || {n: "New player", t: "?", p: "MID"}, name = id => esc(who(id).n);
   const time = d => new Date(d).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
   const day = d => new Date(d).toLocaleDateString("en-GB", {weekday: "short"});
@@ -78,11 +78,14 @@ window.FPLLiveView = app => {
   const tone = k => Object.keys(TONE).find(t => TONE[t].includes(k)) || "dry";
   const match = f => `${clubs[f.team_h]} ${f.started ? `${f.team_h_score}–${f.team_a_score}` : "–"} ${clubs[f.team_a]}`;
   /* The score now is shown once at the top. Beside an event it would read as the score when it happened, which FPL doesn't tell. */
+  const yoursIn = f => V.me.rows.filter(p => p.matches.some(m => m.f.id === f.id));
+  const coming = () => { const l = V.data.fixtures.filter(f => !f.started && f.kickoff_time && yoursIn(f).length).slice(0, 7 - Math.min(5, V.events.length));
+    return l.length ? `<h4 class="tt-dry">Still to come</h4>${l.map(f => `<div class="tt-item"><p class="tt-meta"><span>${clubs[f.team_h]}–${clubs[f.team_a]}</span><span>${clock(f)}</span></p><p>${yoursIn(f).map(p => name(p.id)).join(", ")}</p></div>`).join("")}` : ""; };
   function news() {
     const next = V.data.fixtures.find(f => !f.started && f.kickoff_time), on = V.data.fixtures.filter(f => f.started && !f.finished_provisional), mine = V.me.toPlay;
-    if (!V.events.length) return `${on.length ? `<p class="tt-c">${on.map(f => `${match(f)} ${clock(f)}`).join("<br>")}</p><p>${V.me.playing ? `${V.me.rows.filter(p => p.mult && p.on).map(p => name(p.id)).join(", ")} on the pitch. Nothing big has happened yet.` : "None of your players are in this one. Just enjoy the football."}</p>` : ""}<p class="tt-c">${next ? `${on.length ? "Next:" : "Nothing yet."} ${match(next)} kicks off ${clock(next)}.` : "Nothing to report."}</p><p>${many(mine, "player")} of yours still to play. Stay calm. Get snacks.</p>`;
-    const yours = on.filter(f => V.me.rows.some(p => p.matches.some(m => m.f.id === f.id)));
-    return (yours.length ? `<p class="tt-c">${yours.map(f => `Now: ${match(f)} ${clock(f)}`).join("<br>")}</p>` : "") + V.events.slice(0, 30).map(e => `<div class="tt-item"><p class="tt-meta"><span>${e.minute ? `${e.minute}' ` : ""}${clubs[e.match.team_h]}–${clubs[e.match.team_a]}</span><b>${e.total ? `${e.points} pts` : e.points ? plus(e.points) : ""}</b></p><p class="tt-${tone(e.kind)}">${esc(e.text)}</p></div>`).join("");
+    if (!V.events.length) return `${on.length ? `<p class="tt-c">${on.map(f => `${match(f)} ${clock(f)}`).join("<br>")}</p><p>${V.me.playing ? `${V.me.rows.filter(p => p.mult && p.on).map(p => name(p.id)).join(", ")} on the pitch. Nothing big has happened yet.` : "None of your players are in this one. Just enjoy the football."}</p>` : ""}<p class="tt-c">${next ? `${on.length ? "Next:" : "Nothing yet."} ${match(next)} kicks off ${clock(next)}.` : "Nothing to report."}</p><p>${many(mine, "player")} of yours still to play. Stay calm. Get snacks.</p>` + coming();
+    const yours = on.filter(f => yoursIn(f).length);
+    return (yours.length ? `<p class="tt-c">${yours.map(f => `Now: ${match(f)} ${clock(f)}`).join("<br>")}</p>` : "") + V.events.slice(0, all ? 30 : 8).map(e => `<div class="tt-item"><p class="tt-meta"><span>${e.minute ? `${e.minute}' ` : ""}${clubs[e.match.team_h]}–${clubs[e.match.team_a]}</span><b>${e.total ? `${e.points} pts` : e.points ? plus(e.points) : ""}</b></p><p class="tt-${tone(e.kind)}">${esc(e.text)}</p></div>`).join("") + (V.events.length > 8 && !all ? `<button class="tt-more" data-ttx="more">Older news (${Math.min(30, V.events.length) - 8})</button>` : "") + coming();
   }
   function matches() {
     const own = new Set(V.me.rows.map(p => p.id)); let last = "";
@@ -138,12 +141,32 @@ window.FPLLiveView = app => {
   const screen = () => { const [n, title, , body] = PAGES.find(p => p[0] === page);
     return `<section class="tt" aria-label="Text TV"><p class="tt-top"><span id="tt-no">${digits ? digits.padEnd(3, "-") : n}</span><span>TEXT TV</span><span id="tt-clock">${stamp()}</span></p><h3 class="tt-title">${title}</h3><div class="tt-body">${body()}</div><div class="tt-keys">${PAGES.map(([k, t, c]) => `<button class="tt-${c}" data-ttx="${k}" aria-pressed="${k === page}">${t}</button>`).join("")}</div></section>`; };
 
+  /* ---------- the scoreboard ---------- */
+  const plates = x => `<span class="plates">${[...String(x)].map(c => `<i>${c === "-" ? "−" : c}</i>`).join("")}</span>`;
+  const did = ms => [["goals_scored", "goal"], ["assists", "assist"], ["penalties_saved", "penalty save"], ["own_goals", "own goal"], ["red_cards", "red card"]].map(([k, t]) => [ms.reduce((a, m) => a + (m.stats[k]?.value || 0), 0), t]).filter(([n]) => n).map(([n, t]) => n > 1 ? many(n, t) : t).join(", ");
+  const best = l => [...l].sort((a, b) => b.points * (b.mult || 1) - a.points * (a.mult || 1));
+  const scorer = (p, ms) => `<li><b>${p.points * (p.mult || 1)}</b><span>${name(p.id)}</span><small>${[did(ms), p.mult ? "" : "on your bench"].filter(Boolean).join(", ")}</small></li>`;
+  function game(f) {
+    const mine = yoursIn(f);
+    return `<div class="game"><p class="teams"><span>${esc(app.club(clubs[f.team_h]))}</span>${f.started ? `<span class="goals">${plates(f.team_h_score ?? 0)}${plates(f.team_a_score ?? 0)}</span>` : `<span class="ko">${clock(f)}</span>`}<span>${esc(app.club(clubs[f.team_a]))}</span></p>
+      ${f.started ? `<p class="min"><span class="dot"></span>${clock(f)}</p><ul>${best(mine).map(p => scorer(p, p.matches.filter(m => m.f.id === f.id))).join("") || "<li class=\"nobody\">None of your players in this one</li>"}</ul>` : `<p class="min">${mine.map(p => name(p.id)).join(", ") || "None of your players in this one"}</p>`}</div>`;
+  }
+  function games(on, over) {
+    if (on.length) {                                        // matches with your players; the others are on the Matches page of Text TV
+      const mine = on.filter(f => yoursIn(f).length).sort((a, b) => yoursIn(b).length - yoursIn(a).length), l = mine.length ? mine : on;
+      return `<div class="games${l.length > 1 ? " many" : ""}">${l.map(game).join("")}</div>`;
+    }
+    if (over) return `<div class="games"><div class="game"><p class="min">All matches finished. Your best players:</p><ul>${best(V.me.rows.filter(p => p.mult)).slice(0, 3).map(p => scorer(p, p.matches)).join("")}</ul></div></div>`;
+    const next = V.data.fixtures.filter(f => !f.started && f.kickoff_time), l = next.filter(f => f.kickoff_time === next[0]?.kickoff_time);
+    return l.length ? `<div class="games next${l.length > 1 ? " many" : ""}">${l.map(game).join("")}</div>` : "";
+  }
+
   /* ---------- the pitch ---------- */
   function card(p) {
     const f = (p.matches.find(m => m.state === "on") || p.matches.find(m => m.state === "later") || p.matches.at(-1))?.f, started = p.matches.some(m => m.state !== "later");
     const badge = p.id === V.me.armband && p.mult > 1 ? (p.mult === 3 ? "3×C" : "C") : p.cap ? "C" : p.vice ? "V" : "", shown = p.points * (p.mult || 1);
     const note = p.sub === "in" ? "sub in" : p.sub === "out" ? "sub out" : "";
-    return `<button class="pl lv${p.on ? " on" : ""}${p.sub === "out" || p.out ? " off" : ""}" data-live="${p.id}" aria-label="${name(p.id)}${badge ? ", " + badge : ""}, ${started ? shown + " points" : "not started"}${note ? ", " + note : ""}">${badge ? `<span class="badge">${badge}</span>` : ""}${shirt(who(p.id))}<span class="tag"><span class="nm"><span>${name(p.id)}</span></span><span class="lv-p">${started ? shown : "–"}</span><small>${note ? `<b>${note}</b>` : f ? `${clubs[f.team_h]}–${clubs[f.team_a]} <span>${clock(f)}</span>` : "no match"}</small></span></button>`;
+    return `<button class="pl lv${p.on ? " on" : ""}${p.sub === "out" || p.out ? " off" : ""}${started || !f ? "" : " wait"}" data-live="${p.id}" aria-label="${name(p.id)}${badge ? ", " + badge : ""}, ${started ? shown + " points" : "not started"}${note ? ", " + note : ""}">${badge ? `<span class="badge">${badge}</span>` : ""}${shirt(who(p.id))}<span class="tag"><span class="nm"><span>${name(p.id)}</span></span><span class="lv-p">${started ? shown : f ? clock(f) : "–"}</span><small>${note ? `<b>${note}</b>` : f ? `${clubs[f.team_h]}–${clubs[f.team_a]}${started ? ` <span>${clock(f)}</span>` : ""}` : "no match"}</small></span></button>`;
   }
   function detail(id) {
     const p = V.me.rows.find(p => p.id === id); if (!p) return;
@@ -158,20 +181,19 @@ window.FPLLiveView = app => {
     if (!entry) return wrap(`<p class="muted" style="max-width:68ch">Live points need your FPL team ID. This team was added by hand, so add it again with its ID: choose “Add a team…” at the top of the page.</p>`);
     if (V?.entry !== entry) setTimeout(update);
     if (V?.entry !== entry || !V.data) return wrap(V?.error && V.entry === entry ? `<p class="hint" role="alert">${V.error === "old" ? "Live isn't switched on yet. The service that fetches FPL data needs its new version first." : V.error === "down" ? esc(app.down) : esc(V.error)}</p>` : `<p role="status">Getting live points…</p>`);
-    const me = V.me, on = V.data.fixtures.some(f => f.started && !f.finished_provisional), over = V.data.fixtures.every(f => f.finished_provisional || !f.kickoff_time);
+    const me = V.me, on = V.data.fixtures.filter(f => f.started && !f.finished_provisional && !f.finished), over = V.data.fixtures.every(f => f.finished_provisional || f.finished || !f.kickoff_time);
     app.leagues();                                          // starts fetching your leagues, for your place at the top
-    const lg = V.league, r = lg && V.rivals?.length ? standings().find(r => r.me) : null, xi = me.rows.slice(0, 11);
-    return `<div class="band"><div class="team"><section class="left"><div class="bar">
-      <div class="fig"><b>${me.points}</b>points, GW${V.gw}</div>${V.x ? `<div class="fig"><b>${f1(FPLLive.forecast(me, V.x).total)}</b>predicted</div>` : ""}<div class="fig"><b>${me.extra}</b>expected bonus, included</div>
-      <div class="fig"><b>${me.playing} / ${me.toPlay}</b>playing now / to play</div>
-      ${r ? `<div class="fig"><b>${th(r.rank)}</b>of ${V.rivals.length + 1} in ${esc(lg.name)}</div>` : ""}</div>
+    const lg = V.league, r = lg && V.rivals?.length ? standings().find(r => r.me) : null, xi = me.rows.slice(0, 11), fact = (n, t) => `<li><b>${n}</b> ${t}</li>`;
+    return `<section class="board"><div class="wrap"><div class="you"><h2>${esc(app.name())}, GW${V.gw}</h2><p class="total">${plates(me.points)}<span>points</span></p><ul class="facts">
+      ${r ? fact(th(r.rank), `of ${V.rivals.length + 1} in ${esc(lg.name)}`) : ""}${V.x ? fact(f1(FPLLive.forecast(me, V.x).total), "predicted") : ""}${over ? "" : fact(me.playing, "playing now") + fact(me.toPlay, "still to play")}${me.extra ? fact(me.extra, "expected bonus, included") : ""}</ul></div>${games(on, over)}</div></section>
+      <div class="ground"><div class="wrap"><section class="left">
       ${V.error ? `<p class="hint" role="status">FPL isn't answering right now. These numbers are from ${time(V.at)}.</p>` : ""}
       <div class="field-of-play">${[1, 2, 3, 4].map(t => `<div class="line">${xi.filter(p => p.type === t).map(card).join("")}</div>`).join("")}</div>
       <div class="bench"><div class="small" style="padding-left:6px">Bench${me.chip === "bboost" ? ", counted with bench boost" : ""}</div><div class="line">${me.rows.slice(11).map(card).join("")}</div></div>
-      <p class="small" style="margin-top:12px">${on ? "Updates every minute while matches are on." : over ? "All matches are finished." : "Updates by itself once matches start."} Last update ${time(V.at)}.${me.cost ? ` Your −${me.cost} for transfers is taken off.` : ""} FPL's points can lag behind the match, and bonus and substitutions can change until FPL confirms them. Tap a player to see where the points come from.</p>
-      </section><section class="right">${screen()}</section></div></div>`;
+      </section>${screen()}
+      <p class="small note">${on.length ? "Updates every minute while matches are on." : over ? "All matches are finished." : "Updates by itself once matches start."} Last update ${time(V.at)}.${me.cost ? ` Your −${me.cost} for transfers is taken off.` : ""} FPL's points can lag behind the match, and bonus and substitutions can change until FPL confirms them. Tap a player to see where the points come from.</p></div></div>`;
   }
-  const go = n => { page = n; digits = ""; app.render(); };
+  const go = n => { page = n; all = false; digits = ""; app.render(); };
   document.addEventListener("keydown", e => {                // type a page number, like on the remote
     if (!app.open() || !V?.data || !/^\d$/.test(e.key) || e.ctrlKey || e.altKey || e.metaKey || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
     digits += e.key; const no = document.getElementById("tt-no"); if (no) no.textContent = digits.padEnd(3, "-");
@@ -180,5 +202,5 @@ window.FPLLiveView = app => {
   document.addEventListener("change", e => { if (e.target.id === "livelg" && e.target.value) { app.setLeague(+e.target.value); league(+e.target.value); } });
   setInterval(() => { const c = document.getElementById("tt-clock"); if (c) c.textContent = stamp(); }, 1000);
   return {view, start: update, league,
-    click(d) { if (d.ttx) { go(+d.ttx); return true; } if (d.live) { detail(+d.live); return true; } return false; }};
+    click(d) { if (d.ttx === "more") { all = true; app.render(); return true; } if (d.ttx) { go(+d.ttx); return true; } if (d.live) { detail(+d.live); return true; } return false; }};
 };
