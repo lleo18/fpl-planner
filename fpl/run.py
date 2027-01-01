@@ -1,6 +1,7 @@
 """Runs every step: download, predict, plan, and write the files that the web
 app and Power BI read.   python -m fpl.run
 """
+import hashlib
 import json
 import os
 from datetime import datetime, timezone
@@ -209,8 +210,12 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
     fx = {code[t]: [[int(x.gw), code[x.opp], int(x.is_home), r2(x.team_xg), r2(x.cs)]
                     for x in d.itertuples()] for t, d in sides.groupby("team")}
     fx_teams = sorted(pred.team.unique())
+    # changes only when the page's own code does, so that an open page can offer a reload
+    files = [f for f in sorted(S.WEB.glob("*")) if f.suffix in (".js", ".html") and f.name != "data.js"]
+    version = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:12]
+    (S.WEB / "version.json").write_text(json.dumps(dict(code=version)), encoding="utf-8")
     data = dict(
-        updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), live=bool(live), gws=gws,
+        code=version, updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), live=bool(live), gws=gws,
         deadline=deadlines[gws[0]].strftime("%Y-%m-%dT%H:%M:%SZ"), parts=list(PARTS.values()),
         teams={r.short_name: r.name_ for r in teams.rename(columns={"name": "name_"}).itertuples()},
         clubs={int(r.id): r.short_name for r in teams.itertuples()},      # FPL's club number -> short name

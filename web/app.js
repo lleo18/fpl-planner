@@ -660,5 +660,8 @@ const when = new Date(D.deadline), fmt = x => x.toLocaleString("en-GB", {weekday
 $("#dl").innerHTML = `GW${G[0]} deadline <b>${fmt(when)}</b> your time. Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}.`;
 if (store.active) use(store.active);
 render();
+/* An open page keeps running the old code, so look now and then whether a newer version is online */
+async function newer() { if (document.hidden || !D.code) return; try { const r = await fetch("version.json", {cache: "no-cache"}), v = r.ok && await r.json(); if (v && v.code !== D.code) $("#newer").hidden = false; } catch {} }
+setInterval(newer, 3e5); document.addEventListener("visibilitychange", newer); $("#newer button").addEventListener("click", () => location.reload());
 catchUp(); Live.start(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { catchUp(); Live.start(); } });
 }
