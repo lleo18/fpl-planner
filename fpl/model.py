@@ -11,6 +11,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from . import minutes
 from . import settings as S
 
 DAY = pd.Timedelta(days=1)
@@ -219,7 +220,38 @@ def simulate(d, sims=1500, seed=7):
 
 
 # --------------------------------------------------------------- points
-def predict(matches, fix, now, pool, cfg=None, edge_weight=0.0):
+def add_points(d, mean, cfg, edge_weight=0.0):
+    """Turn the chance to play and the match ahead into points, part by part."""
+    p_sub = d.p_play - d.p_start
+    d["minutes"] = d.p_start * d.mins_start + p_sub * d.mins_sub
+    p60 = d.p_start * d.p60_start
+    n90 = d.minutes / 90
+    pos = d.pos
+    boost = (d.team_xg / mean) ** cfg["fixture_power"]
+    d["x_goals"] = d.xg * n90 * boost
+    d["x_assists"] = d.xa * n90 * boost
+    conceded = poisson(d.opp_xg)
+    d["cs"] = conceded[:, 0] ** 1.0
+    d["pts_minutes"] = d.p_play + p60
+    d["pts_goals"] = d.x_goals * pos.map(S.GOAL)
+    d["pts_assists"] = d.x_assists * S.ASSIST
+    d["pts_cs"] = d.cs * p60 * pos.map(S.CLEAN_SHEET)
+    lost = (conceded * (K // 2)).sum(1) * p60
+    d["pts_conceded"] = -np.where(pos.isin(["GKP", "DEF"]), lost, 0)
+    saves = poisson(d.saves * d.opp_xg / mean)
+    d["pts_saves"] = np.where(pos == "GKP", (saves * (K // 3)).sum(1) * p60, 0)
+    d["pts_defcon"] = d.defcon_hit * p60 * S.DEFCON_POINTS
+    solid = np.where(pos.isin(["GKP", "DEF"]), d.cs / np.exp(-mean), boost)
+    d["pts_bonus"] = d.bonus * n90 * np.clip(solid, 0.4, 2.0) ** 0.7
+    d["pts_cards"] = -(d.yellow_cards + 3 * d.red_cards) * n90
+    d["pts_record"] = (d.edge.fillna(0) * edge_weight * d.minutes / 90).clip(-0.4, 0.4)
+    parts = [c for c in d if c.startswith("pts_")]
+    d["xpts"] = d[parts].sum(axis=1)
+    d[["haul", "blank"]] = simulate(d)
+    return d
+
+
+def predict(matches, fix, now, pool, cfg=None, edge_weight=0.0, weights=None):
     """One row per player per upcoming match.
 
     pool: one row per player with player, pos, team, price, status, chance, news
@@ -250,34 +282,25 @@ def predict(matches, fix, now, pool, cfg=None, edge_weight=0.0):
 
     d["p_start"] = d.start * d.fit
     d["p_play"] = np.minimum(d.start + d["sub"], 0.99) * d.fit
-    p_sub = d.p_play - d.p_start
-    d["minutes"] = d.p_start * d.mins_start + p_sub * d.mins_sub
-    p60 = d.p_start * d.p60_start
-    n90 = d.minutes / 90
-    pos = d.pos
-    boost = (d.team_xg / ts["mean"]) ** cfg["fixture_power"]
-    d["x_goals"] = d.xg * n90 * boost
-    d["x_assists"] = d.xa * n90 * boost
-    conceded = poisson(d.opp_xg)
-    d["cs"] = conceded[:, 0] ** 1.0
-    d["pts_minutes"] = d.p_play + p60
-    d["pts_goals"] = d.x_goals * pos.map(S.GOAL)
-    d["pts_assists"] = d.x_assists * S.ASSIST
-    d["pts_cs"] = d.cs * p60 * pos.map(S.CLEAN_SHEET)
-    lost = (conceded * (K // 2)).sum(1) * p60
-    d["pts_conceded"] = -np.where(pos.isin(["GKP", "DEF"]), lost, 0)
-    saves = poisson(d.saves * d.opp_xg / ts["mean"])
-    d["pts_saves"] = np.where(pos == "GKP", (saves * (K // 3)).sum(1) * p60, 0)
-    d["pts_defcon"] = d.defcon_hit * p60 * S.DEFCON_POINTS
-    solid = np.where(pos.isin(["GKP", "DEF"]), d.cs / np.exp(-ts["mean"]), boost)
-    d["pts_bonus"] = d.bonus * n90 * np.clip(solid, 0.4, 2.0) ** 0.7
-    d["pts_cards"] = -(d.yellow_cards + 3 * d.red_cards) * n90
+    if weights is not False:
+        seen = minutes.features(matches, now, pool)
+        x = d[["player", "date"]].join(seen, on="player").assign(ahead=d.gw - d.gw.min())
+        start, play = minutes.chances(x, weights or minutes.load())
+        # the learned chances win clearly for the next gameweek; further ahead the middle of the two is best
+        trust = np.where(x.ahead == 0, 1.0, S.LEARNED_LATER)
+        d["p_start"] = trust * start + (1 - trust) * d.p_start
+        d["p_play"] = np.minimum(trust * play + (1 - trust) * d.p_play, 0.99)
     rec = opponent_record(matches)
     d = d.merge(rec.rename(columns={"games": "vs_games", "points": "vs_points", "goals": "vs_goals",
                                     "assists": "vs_assists"}).drop(columns="diff"),
                 on=["player", "opp"], how="left")
-    d["pts_record"] = (d.edge.fillna(0) * edge_weight * d.minutes / 90).clip(-0.4, 0.4)
-    parts = [c for c in d if c.startswith("pts_")]
-    d["xpts"] = d[parts].sum(axis=1)
-    d[["haul", "blank"]] = simulate(d)
+    d = add_points(d, ts["mean"], cfg, edge_weight)
+    d.attrs.update(goals=float(ts["mean"]), edge_weight=edge_weight)
     return d, ts
+
+
+def if_starting(pred, cfg=None):
+    """The same matches, but as if the player is certain to start. The web app uses these when you correct minutes."""
+    sure = pred.assign(p_start=1.0, p_play=1.0)
+    mean = pred.attrs["goals"]
+    return add_points(sure, mean, cfg or S.MODEL, pred.attrs["edge_weight"])

@@ -75,3 +75,10 @@ Settings > Secrets and variables > Actions as `GEMINI_KEY`. Never put it in a fi
 ## Data
 [FPL Core Insights](https://github.com/olbauday/FPL-Core-Insights) and
 [vaastav/Fantasy-Premier-League](https://github.com/vaastav/Fantasy-Premier-League).
+
+## Who will play
+`fpl/minutes.py` predicts each player's chance to start from recent line-ups, FPL's injury flags, ownership, price and
+rivals for the place. `python -m fpl.minutes` learns the weights again and prints the test on both seasons.
+Team news in `config/tips.json` can carry `chance` (0, 25, 50, 75 or 100 percent to play in that gameweek) and `back`
+(the date an injured player returns). Those feed the predictions. Rumours never do.
+In the web app, open a player to put in your own minutes. They are kept only in that browser.

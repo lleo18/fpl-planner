@@ -1,6 +1,7 @@
 """The Expert tips tab: written tips, new videos and what the top managers own.
 
-  config/tips.json   tips and team news, each with a name, a date and a link (written with Claude)
+  config/tips.json   tips and team news, each with a name, a date and a link (written with Claude).
+                     News can carry chance (percent to play) and back (date): see use_news in minutes.py
   YouTube            newest videos from the channels below, title and link only
   Official FPL API   the 50 highest-ranked managers' squads, public after each deadline
 """
@@ -39,6 +40,13 @@ def problem(row, known, news=False):
         return "unknown player"
     if news and row["sure"] not in SURE or not news and row["kind"] not in KINDS:
         return "unknown label"
+    if news and row.get("chance") not in (None, 0, 25, 50, 75, 100):
+        return "chance is not 0, 25, 50, 75 or 100"
+    if news and row.get("back"):
+        try:
+            datetime.strptime(row["back"], "%Y-%m-%d")
+        except ValueError:
+            return "back is not YYYY-MM-DD"
     return None
 
 

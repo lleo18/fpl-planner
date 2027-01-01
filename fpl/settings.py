@@ -19,6 +19,9 @@ LAST_SEASON = "2025-26"
 PAST_SEASONS = ["2022-23", "2023-24", "2024-25", "2025-26"]
 HORIZON = 8                          # gameweeks to predict ahead
 
+# Chance to play from gameweek 2 ahead: 1 = all learned (fpl/minutes.py), 0 = all from the average of recent line-ups
+LEARNED_LATER = 0.5
+
 # FPL scoring (2026/27)
 GOAL = {"GKP": 10, "DEF": 6, "MID": 5, "FWD": 4}
 CLEAN_SHEET = {"GKP": 4, "DEF": 4, "MID": 1, "FWD": 0}

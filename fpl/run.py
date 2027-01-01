@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from . import backtest, experts, history, model, myteam, optimise, saved, sources, videos
+from . import backtest, experts, history, minutes, model, myteam, optimise, saved, sources, videos
 from . import settings as S
 
 PARTS = {"pts_minutes": "minutes", "pts_goals": "goals", "pts_assists": "assists",
@@ -59,11 +59,16 @@ def main():
 
     print(f"2/5  Predicting gameweeks {gws[0]}-{gws[-1]}")
     pool = player_pool(snaps, matches, live)
+    tips = experts.tips(set(pool.player))
+    if tips:
+        flagged = {e["code"]: e.get("news_added") for e in live["elements"]} if live else {}
+        pool = minutes.use_news(pool, tips["news"], tips["gw"], next_gw, now, flagged)
     upcoming = fix[fix.gw.isin(gws) & ~fix.done]
     pred, strength = model.predict(matches, upcoming, now, pool, edge_weight=S.RECORD_WEIGHT)
 
     print("3/5  Testing the model on past gameweeks")
-    test = backtest.walk(matches, fix, snaps, S.SEASON, range(4, int(snaps.gw.max()) + 1))
+    test = backtest.walk(matches, fix, snaps, S.SEASON, range(4, int(snaps.gw.max()) + 1),
+                         weights=minutes.load(test=S.SEASON))
     scores = backtest.report(test)
 
     print("4/5  Planning transfers")
@@ -91,7 +96,7 @@ def main():
     print("     Collecting expert tips")
     seen = experts.videos()
     people = list(zip(pool.player, pool.name.fillna(""), pool.full_name, pool.team.map(teams.name)))
-    expert = dict(tips=experts.tips(set(pool.player)), videos=experts.shown(seen),
+    expert = dict(tips=tips, videos=experts.shown(seen),
                   spoken=videos.tips(seen, next_gw, people, set(pool.player[pool.chance <= 25])),
                   top=experts.top_managers(next_gw - 1, elements))
 
@@ -143,12 +148,16 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
     by_player = dict(tuple(pred.groupby("player")))
     rec = {k: d for k, d in record.groupby("player")}
     recent = {k: d.tail(8) for k, d in matches[matches.season == S.SEASON].groupby("player")}
+    sure = dict(tuple(model.if_starting(pred).groupby("player")))
     players = []
     for p in pool.itertuples():
         if p.player not in by_player:
             continue
         games = [[int(x.gw), code[x.opp], int(x.is_home), r2(x.xpts), round(x.minutes)]
                  + [r2(getattr(x, c)) for c in PARTS] + [r2(x.haul), r2(x.blank)] for x in by_player[p.player].itertuples()]
+        # chance to start (%), then minutes, points by part, 10+ and blank chances if they do start
+        starts = [[round(chance * 100), round(x.minutes)] + [r2(getattr(x, c)) for c in PARTS] + [r2(x.haul), r2(x.blank)]
+                  for x, chance in zip(sure[p.player].itertuples(), by_player[p.player].p_start)] if p.status != "u" else []
         opponents = {g[1] for g in games}
         vs = [[code[x.opp], int(x.games), r1(x.points), int(x.goals), int(x.assists), r2(x.edge)]
               for x in rec[p.player].itertuples() if code.get(x.opp) in opponents
@@ -160,7 +169,7 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
             id=int(p.player), e=int(p.id), sp=start.get(p.player), n=p.name if isinstance(p.name, str) else p.full_name, f=p.full_name,
             t=code[p.team], p=p.pos, c=r1(p.price), o=r1(p.owned), s=p.status, news=p.news or "",
             tot=int(p.total), st=int(p.starts or 0), mins=int(p.season_minutes or 0),
-            xg=r1(p.season_xg), xa=r1(p.season_xa), g=games, vs=vs, last=last))
+            xg=r1(p.season_xg), xa=r1(p.season_xa), g=games, z=starts, vs=vs, last=last))
     sides = pred.drop_duplicates(["team", "gw", "opp"]).sort_values("date")
     fx = {code[t]: [[int(x.gw), code[x.opp], int(x.is_home), r2(x.team_xg), r2(x.cs)]
                     for x in d.itertuples()] for t, d in sides.groupby("team")}
