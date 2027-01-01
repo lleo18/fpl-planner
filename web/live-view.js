@@ -78,8 +78,8 @@ window.FPLLiveView = app => {
   const tone = k => Object.keys(TONE).find(t => TONE[t].includes(k)) || "dry";
   const match = f => `${clubs[f.team_h]} ${f.started ? `${f.team_h_score}–${f.team_a_score}` : "–"} ${clubs[f.team_a]}`;
   function news() {
-    const next = V.data.fixtures.find(f => !f.started && f.kickoff_time), mine = V.me.rows.filter(p => p.mult && p.left).length;
-    if (!V.events.length) return `<p class="tt-c">${next ? `Nothing yet. ${match(next)} kicks off ${clock(next)}.` : "Nothing to report."}</p><p>${many(mine, "player")} of yours still to play. Stay calm. Get snacks.</p>`;
+    const next = V.data.fixtures.find(f => !f.started && f.kickoff_time), on = V.data.fixtures.filter(f => f.started && !f.finished_provisional), mine = V.me.toPlay;
+    if (!V.events.length) return `${on.length ? `<p class="tt-c">${on.map(f => `${match(f)} ${clock(f)}`).join("<br>")}</p><p>${V.me.playing ? `${V.me.rows.filter(p => p.mult && p.on).map(p => name(p.id)).join(", ")} on the pitch. Nothing worth a headline yet.` : "None of your players are in this one. Enjoy it like a normal person."}</p>` : ""}<p class="tt-c">${next ? `${on.length ? "Next:" : "Nothing yet."} ${match(next)} kicks off ${clock(next)}.` : "Nothing to report."}</p><p>${many(mine, "player")} of yours still to play. Stay calm. Get snacks.</p>`;
     return V.events.slice(0, 30).map(e => `<div class="tt-item"><p class="tt-meta"><span>${e.minute ? `${e.minute}' ` : ""}${match(e.match)}</span><b>${e.total ? `${e.points} pts` : e.points ? plus(e.points) : ""}</b></p><p class="tt-${tone(e.kind)}">${esc(e.text)}</p></div>`).join("");
   }
   function matches() {
@@ -127,7 +127,7 @@ window.FPLLiveView = app => {
     const c = r.captain, t = r.transfers, b = r.bench;
     return `${r.done ? "" : `<p class="tt-c">So far. Some of your players are still to finish.</p>`}
       ${part("Best pick", `${r.best.points * r.best.mult} pts`, `${name(r.best.id)}. You saw it coming, obviously.`, "good")}
-      ${c ? part("Captain", `${c.points} pts`, c.lost ? `${name(c.id)}. ${name(c.star)} would have given you ${c.lost} more.` : `${name(c.id)}. Nobody in your eleven would have been better.`, c.lost ? "dry" : "good") : ""}
+      ${c ? part("Captain", `${c.points} pts`, c.waiting ? `${name(c.id)}. Still to finish, so no judgement yet.` : c.lost ? `${name(c.id)}. ${name(c.star)} would have given you ${c.lost} more.` : `${name(c.id)}. Nobody in your eleven would have been better.`, c.lost ? "dry" : "good") : ""}
       ${part("Worst bench decision", b ? `−${b.lost}` : "", b ? `${name(b.id)} sat on your bench while ${name(b.over)} played.` : V.me.chip === "bboost" ? "Bench boost. Nobody was left out." : "None. Your bench deserved to sit there.", b ? "bad" : "good")}
       ${!V.moves ? "" : t ? part("Transfers", plus(t.net) || "0", t.in.length > 4 ? `${t.in.length} new players got ${t.got} points. The ones you sold got ${t.lost}.` : `${names(t.in)} got ${t.got}. ${names(t.out)}, now sold, got ${t.lost}.${t.cost ? ` The hit cost ${t.cost}.` : ""}`, t.net > 0 ? "good" : t.net < 0 ? "bad" : "dry") : part("Transfers", "", "None. Patience, or you forgot.", "dry")}`;
   }
