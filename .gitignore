@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 web/data.js
 web/saved.json
+web/version.json
