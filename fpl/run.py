@@ -166,6 +166,7 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
         updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), live=bool(live), gws=gws,
         deadline=deadlines[gws[0]].strftime("%Y-%m-%dT%H:%M:%SZ"), parts=list(PARTS.values()),
         teams={r.short_name: r.name_ for r in teams.rename(columns={"name": "name_"}).itertuples()},
+        clubs={int(r.id): r.short_name for r in teams.itertuples()},      # FPL's club number -> short name
         fixtures=fx,
         strength={code[t]: [r2(strength["attack"][t]), r2(strength["defence"][t])] for t in fx_teams},
         players=players, team=team, entry=S.ENTRY_ID, owner=S.OWNER, plan=moves, expert=expert, test=json.loads(scores.to_json(orient="index")))

@@ -3,7 +3,7 @@
 <title>FPL planner</title>
 <meta name="claude:search" content="Fantasy Premier League planner: a football pitch with a squad, predicted points per gameweek, a player picker, transfer suggestions with differentials, a predictions list, player comparison and a fixture ticker. Green pitch, white cards, orange heat cells.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=VT323&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1712);--card:light-dark(#fff,#18251d);--soft:light-dark(#eef3ef,#1d2c23);--line:light-dark(#d5dfd8,#31443a);--ink:light-dark(#0f2118,#eef5f0);--mute:light-dark(#4d6156,#a5b8ac);--pitch:light-dark(#23804d,#175c37);--pitch2:light-dark(#1f7446,#145231);--heat:light-dark(#ff7a1a,#d95f08);--act:light-dark(#0f2118,#eef5f0);--on:light-dark(#fff,#0f2118);--warn:light-dark(#ffd23f,#e0b21f);--cond:"Barlow Condensed","Arial Narrow",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -75,6 +75,21 @@ td.big{font-weight:700;font-size:21px}
 .keep button{min-height:44px;padding:0 12px;font-size:15px}
 .muted+.week{margin-top:14px}.week{border-top:1px solid var(--line);padding:12px 0}.week p{margin-top:4px}
 .diff{display:inline-block;background:var(--soft);border-radius:5px;padding:1px 7px;font-size:13px;font-weight:600}
+/* live. The screen uses the eight teletext colours on black, in light and dark mode alike. */
+.lv .nm{justify-content:center;padding-bottom:0}.lv-p{display:block;font:700 27px/1.05 var(--cond)}.lv .tag>small{display:block;font:500 14px/1.2 var(--cond);padding:0 2px 5px;color:var(--mute);white-space:nowrap}
+.lv.on .tag{box-shadow:0 0 0 3px var(--warn)}.lv.on small span{font-weight:700;color:var(--ink)}.lv.off{opacity:.6}
+.tt{container-type:inline-size;background:#000;color:#fff;border-radius:6px;padding:14px 16px 0;font:22px/1.08 VT323,"Courier New",monospace;overflow:hidden}
+.tt-top{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}.tt-top span:nth-child(2){color:#0f0}
+.tt-title{background:#00f;color:#ff0;font:46px/52px VT323,"Courier New",monospace;text-transform:uppercase;padding:0 10px;margin:8px 0 14px}
+.tt-body{min-height:300px}.tt-item{margin-bottom:13px}.tt-meta{display:flex;justify-content:space-between;gap:10px;color:#0ff}.tt b{font-weight:400}.tt-meta>b{color:#fff}.tt-body>p{margin-bottom:12px}
+.tt-good{color:#0f0}.tt-bad{color:#ff5050}.tt-bench{color:#f5f}.tt-dry{color:#ff0}.tt-c{color:#0ff}.tt h4{font:inherit;text-transform:uppercase;border-bottom:2px solid;margin:16px 0 8px}
+.tt-match{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr) 60px;gap:6px}.tt-match b{text-align:center}.tt-match>:last-child{text-align:right}.tt-goals{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 20px;gap:12px;font-size:19px;color:#ccc}
+.tt-table th,.tt-table td{font:inherit;color:inherit;border:0;padding:3px 5px;text-align:right}.tt-table th{color:#0ff}.tt-table :is(th,td):nth-child(3){text-align:left;width:99%;max-width:0}.tt-cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tt-table .tt-you td{background:#00f;color:#ff0}.tt-table{margin-bottom:12px}
+.tt-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px -16px 0}.tt-keys button{border:0;border-radius:0;font:20px/1 VT323,"Courier New",monospace;padding:0 2px;color:#000;background:var(--k)!important}.tt-keys [aria-pressed=true]{color:#000;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:3px}.tt-keys :focus-visible{outline-color:#fff;outline-offset:-4px}
+.tt-r{--k:#ff5050}.tt-g{--k:#0f0}.tt-y{--k:#ff0}.tt-c:is(button){--k:#0ff}
+.vh{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@container (max-width:380px){.tt-top,.tt-body{font-size:20px}.tt-keys button{font-size:18px}}
+@media(max-width:560px){.lv .tag>small span{display:block}}
 /* expert tips */
 .who{border-top:1px solid var(--line);padding:14px 0}.who .top{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}.who .link{border:0;background:none;padding:0;text-align:left;font:600 20px/1.2 var(--cond)}.who .link small{display:block;font:400 14px/1.3 Barlow,sans-serif;color:var(--mute)}
 .who .gain{margin-left:auto}.who ul,.brief{margin:8px 0 0;padding-left:20px}.who li,.brief li{margin-top:6px}.who summary{cursor:pointer;padding:10px 0;font-size:15px}.src{color:var(--mute);font-size:14px}.src a{color:inherit}.brief{max-width:80ch}
@@ -89,9 +104,9 @@ dialog{border:0;border-radius:14px;padding:0;width:min(620px,calc(100vw - 24px))
 @media(prefers-reduced-motion:no-preference){.tag{transition:box-shadow .12s}}
 </style></head><body>
 <header><div class="wrap"><h1>FPL planner</h1>
-<nav aria-label="Views"><a href="#team">My team</a><a href="#transfers">Transfers</a><a href="#players">Players</a><a href="#league">Mini-league</a><a href="#tips">Expert tips</a><a href="#fixtures">Fixtures</a><a href="#accuracy">Accuracy</a></nav>
+<nav aria-label="Views"><a href="#team">My team</a><a href="#live">Live</a><a href="#transfers">Transfers</a><a href="#players">Players</a><a href="#league">Mini-league</a><a href="#tips">Expert tips</a><a href="#fixtures">Fixtures</a><a href="#accuracy">Accuracy</a></nav>
 <label class="row small" id="whobox">Team <select id="who"></select></label>
 <p class="dl" id="dl"></p></div></header>
 <main id="main"><p class="wrap">Loading predictions…</p></main>
 <dialog id="dlg" aria-label="Player details"></dialog>
-<script src="data.js"></script><script src="config.js"></script><script src="teams.js"></script><script src="app.js"></script></body></html>
+<script src="data.js"></script><script src="config.js"></script><script src="teams.js"></script><script src="live.js"></script><script src="comments.js"></script><script src="live-view.js"></script><script src="app.js"></script></body></html>

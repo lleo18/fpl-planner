@@ -307,7 +307,7 @@ function accuracyView() {
 const RELAY = window.FPL_RELAY || "", byE = new Map(D.players.map(p => [p.e, p]));
 const num = s => +(String(s).match(/entry\/(\d+)/) || String(s).match(/leagues\/(\d+)/) || String(s).trim().match(/^(\d+)$/) || [])[1] || 0;
 async function ask(paths) { const out = [];
-  for (let i = 0; i < paths.length; i += 20) { const r = await fetch(RELAY + "?" + paths.slice(i, i + 20).map(p => "path=" + encodeURIComponent(p)).join("&")); if (!r.ok) throw Error("relay"); out.push(...await r.json()); }
+  for (let i = 0; i < paths.length; i += 20) { const r = await fetch(RELAY + "?" + paths.slice(i, i + 20).map(p => "path=" + encodeURIComponent(p)).join("&")); if (!r.ok) throw Error(r.status); out.push(...await r.json()); }
   return out; }
 const bad = x => !x || x.error, down = "FPL isn't answering right now. It often closes for a while around a deadline. Try again in a few minutes.";
 const squadOf = (d, price) => d.ids.map(i => ({player: i, pos: P.get(i).p, sell: price(i), captain: i === d.cap, vice: i === d.vice}));
@@ -369,7 +369,7 @@ function setupView() {
    <p class="muted small" style="margin-top:14px">The number next to each player is what you would get for selling them. FPL shows it on your Transfers page. It matters only if a player's price has changed since you bought them.</p>
    ${noteBox()}<div class="row" style="margin-top:14px"><button class="go" data-act="savebuild">Save team</button>${b.edit && store.active !== "site" ? `<button data-act="remove">Remove this team</button>` : ""}</div></div>`;
 }
-function header() { const keys = [...(D.team ? ["site"] : []), ...Object.keys(store.teams).filter(k => k !== "site")]; $("#whobox").hidden = !T; $('nav a[href="#league"]').hidden = !RELAY;
+function header() { const keys = [...(D.team ? ["site"] : []), ...Object.keys(store.teams).filter(k => k !== "site")]; $("#whobox").hidden = !T; $('nav a[href="#league"]').hidden = $('nav a[href="#live"]').hidden = !RELAY;
   $("#who").innerHTML = opts([...keys.map(k => [k, nameOf(k)]), ["+", "Add a team…"]], store.active); }
 
 /* ---------- mini-league ---------- */
@@ -393,7 +393,7 @@ async function loadLeague(text) {
   if (view() === "league") render();
 }
 async function myLeagues() { const me = entryOf(store.active); if (!RELAY || !me || asked[me]) return; asked[me] = 1;
-  try { const [w] = await ask([`entry/${me}/`]); if (bad(w)) { delete asked[me]; return; } mine[me] = w.leagues.classic.sort((a, b) => (b.league_type === "x") - (a.league_type === "x") || a.rank_count - b.rank_count).map(l => [l.id, `${l.name} (${l.rank_count?.toLocaleString("en-GB") ?? "?"})`]); if (view() === "league") render(); } catch { delete asked[me]; } }
+  try { const [w] = await ask([`entry/${me}/`]); if (bad(w)) { delete asked[me]; return; } mine[me] = w.leagues.classic.sort((a, b) => (b.league_type === "x") - (a.league_type === "x") || a.rank_count - b.rank_count).map(l => [l.id, `${l.name} (${l.rank_count?.toLocaleString("en-GB") ?? "?"})`, l.rank_count]); if (view() === "league") render(); if (view() === "live") { render(); Live.league(); } } catch { delete asked[me]; } }
 const CHIP = {wildcard: "Wildcard", freehit: "Free hit", bboost: "Bench boost", "3xc": "Triple captain"};
 function leagueView() {
   if (!T) return welcome();
@@ -420,8 +420,16 @@ function rival(entry) {
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
 }
 
+/* ---------- live ---------- */
+const Live = FPLLiveView({esc, byE, ask, shirt, down, clubs: D.clubs || {}, club: t => D.teams[t] || t, open: () => view() === "live", render: () => render(), entry: () => store.active && entryOf(store.active), name: () => nameOf(store.active),
+  leagues() { myLeagues(); return mine[entryOf(store.active)] || []; },
+  league() { const l = mine[entryOf(store.active)] || []; return store.teams[store.active].league || (l[0]?.[2] <= 50 ? l[0][0] : 0); },      // the one chosen last, or your smallest
+  setLeague(id) { store.teams[store.active].league = id; L = null; save(); },
+  dialog(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }});
+const liveView = () => !T ? welcome() : Live.view();
+
 /* ---------- wiring ---------- */
-const views = {team: teamView, setup: setupView, league: leagueView, transfers: transfersView, players: playersView, tips: tipsView, fixtures: fixturesView, accuracy: accuracyView};
+const views = {team: teamView, live: liveView, setup: setupView, league: leagueView, transfers: transfersView, players: playersView, tips: tipsView, fixtures: fixturesView, accuracy: accuracyView};
 const view = () => views[location.hash.slice(1)] ? location.hash.slice(1) : "team";
 function render() { header(); const v = view(), id = document.activeElement?.id; main.innerHTML = views[v]();
   document.querySelectorAll("nav a").forEach(a => a.hash === "#" + v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")); if (id) document.getElementById(id)?.focus(); }
@@ -438,7 +446,7 @@ function replace(ids, out, inn) { const list = ids.map(i => i === out ? inn : i)
 const toast = t => { const h = document.createElement("p"); h.className = "hint"; h.setAttribute("role", "status"); h.textContent = t; $("#picks").prepend(h); };
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) { if (e.target === dlg) dlg.close(); return; } const d = b.dataset;
-  if (d.act === "close") return dlg.close(); if (d.act === "compare") return compare();
+  if (d.act === "close") return dlg.close(); if (d.act === "compare") return compare(); if (Live.click(d)) return;
   if (d.act === "byid") return fetchTeam($("#entry").value);
   if (d.drop) { build.ids = build.ids.filter(i => i !== +d.drop); return render(); }
   if (d.addp) { build.ids.push(+d.addp); build.q = ""; return render(); }
@@ -465,10 +473,10 @@ document.addEventListener("input", e => { const el = e.target, k = el.dataset.ui
   if (el.id === "who") { if (el.value === "+") { startBuild(false); location.hash = "setup"; } else { use(el.value); closed = false; catchUp(); if (view() === "setup") location.hash = "team"; else render(); } return; }
   if (!k) return; ui[k] = el.type === "checkbox" ? el.checked : typeof ui[k] === "number" ? +el.value : el.value; shown = 40; save();
   if (k === "q") $("#picks").innerHTML = picks(); else if (k === "lq") $("#list").innerHTML = list(); else render(); });
-addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
+addEventListener("hashchange", () => { render(); scrollTo(0, 0); if (view() === "live") Live.start(); });
 const when = new Date(D.deadline), fmt = x => x.toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
 $("#dl").innerHTML = `GW${G[0]} deadline <b>${fmt(when)}</b> your time. Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}.`;
 if (store.active) use(store.active);
 render();
-catchUp(); document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
+catchUp(); Live.start(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { catchUp(); Live.start(); } });
 }
