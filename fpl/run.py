@@ -118,6 +118,7 @@ def main():
     record = record[record.player.isin(pool.player)]
     write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, test, fix, strength)
     write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals)
+    write_alerts(live, deadlines, now)
     weeks_done = saved.history(matches, pool, next_gw)
     saved.write_web(weeks_done)
     if not os.environ.get("GITHUB_ACTIONS"):                # the website doesn't need your Power BI tables
@@ -173,6 +174,15 @@ def price_forecast(live):
         if max(map(abs, ahead)) >= 50:
             close[e["code"]] = [float(e.get("price_change_percent") or 0), ahead, e.get("price_change_locked_until")]
     return dict(nights=nights, paused=not ready or not nights), close
+
+
+def write_alerts(live, deadlines, now):
+    """A small file for the alerts (sync/worker.js): coming deadlines, and everyone with a flag in FPL.
+    The news is left out when FPL is closed, because the daily copy may be older than what was already told."""
+    news = {e["id"]: [e["web_name"], int(e["chance_of_playing_next_round"] or 0), (e["news"] or "").strip().rstrip(".")]
+            for e in live["elements"] if e["status"] != "a"} if live else None
+    data = dict(deadlines=[[int(g), t.strftime("%Y-%m-%dT%H:%M:%SZ")] for g, t in sorted(deadlines.items()) if t > now], news=news)
+    (S.WEB / "alerts.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
 def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals):

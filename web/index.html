@@ -3,6 +3,7 @@
 <title>FPL planner</title>
 <meta name="claude:search" content="Fantasy Premier League planner: a football pitch with a squad, predicted points per gameweek, a player picker, transfer suggestions with differentials, a predictions list, player comparison and a fixture ticker. Styled as an old matchday programme: yellow and red, a big captain's shirt, a green pitch.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#ffc81f">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..900&family=Archivo+Narrow:wght@500..700&family=VT323&display=swap">
 <script src="season.js"></script>
 <style>
@@ -84,6 +85,7 @@ td.h{padding:2px;border-top-color:transparent}td.h .cell{border-radius:6px;min-w
 td.big{font-weight:700;font-size:21px}
 /* teams and leagues */
 .setup{max-width:900px;padding-top:24px}.setup h3{margin-top:26px}.slot{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0}.slot small{display:block;color:var(--mute);font-size:14px}.slot input,.short input{width:92px}.setup .pick{grid-template-columns:minmax(0,1fr) 44px 52px}
+.setup ol{padding-left:22px}.setup li{margin-top:6px}.sync-code{font:900 clamp(38px,9vw,56px)/1.1 Archivo,sans-serif;letter-spacing:.06em;margin:16px 0 10px;user-select:all}
 .you td{background:var(--soft)}
 /* price changes */
 .prices{background:var(--card);color:var(--ink);border-radius:8px;padding:10px 14px 12px;margin-bottom:12px}.prices ul{list-style:none;margin:0;padding:0}.prices li{padding:6px 0 0}.two .prices{background:var(--soft);margin-bottom:28px}
@@ -152,4 +154,4 @@ dialog{border:0;border-radius:14px;padding:0;width:min(620px,calc(100vw - 24px))
 <div id="newer" hidden><p class="wrap hint" role="status"><span>There is a newer version of this page.</span><button>Reload</button></p></div>
 <main id="main"><p class="wrap">Loading predictions…</p></main>
 <dialog id="dlg" aria-label="Player details"></dialog>
-<script src="data.js"></script><script src="config.js"></script><script src="teams.js"></script><script src="plan.js"></script><script src="minutes.js"></script><script src="prices.js"></script><script src="live.js"></script><script src="comments.js"></script><script src="live-view.js"></script><script src="paper-lines.js"></script><script src="paper.js"></script><script src="paper-view.js"></script><script src="app.js"></script></body></html>
+<script src="data.js"></script><script src="config.js"></script><script src="teams.js"></script><script src="plan.js"></script><script src="minutes.js"></script><script src="prices.js"></script><script src="live.js"></script><script src="comments.js"></script><script src="live-view.js"></script><script src="paper-lines.js"></script><script src="paper.js"></script><script src="paper-view.js"></script><script src="sync.js"></script><script src="app.js"></script></body></html>
