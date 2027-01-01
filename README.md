@@ -40,6 +40,11 @@ FPL shows a squad publicly only after the deadline. The tool reads it from FPL t
 deadline, and until it opens the page keeps the last squad and says so. Before the deadline it uses
 `config/my_team.json`, and you can try changes in the web app.
 
+## Planning week by week
+`web/plan.js` keeps transfers, line-up, captain and chip for each gameweek, and works out the squad, money and free
+transfers that follow. Tests in `tests/plan.test.js`. "This week" shows the solver's advice. A transfer must add at least
+`WORTH_IT` points (`fpl/settings.py` and `web/planner-worker.js`), or the advice is to save it.
+
 ## Friends' teams and mini-leagues
 Anyone can open the online version and add their own team. Teams are saved only in that person's browser.
 By hand works everywhere. Loading by team ID and comparing with a mini-league need the small service in `relay/`,
@@ -74,7 +79,8 @@ Settings > Secrets and variables > Actions as `GEMINI_KEY`. Never put it in a fi
 - Predictions don't know line-ups, press conferences or a new manager's plans.
 - Opponents are rated on attack and defence, not by playing position: that was tested and didn't improve predictions.
 - Bonus points use past bonus, so this season's rule changes show up gradually.
-- The transfer plan makes at most two transfers a gameweek and doesn't plan chips.
+- The plan for your own team makes at most two transfers a gameweek. It plans around the chips you choose, but doesn't choose them.
+- Plans use today's prices for future gameweeks.
 
 ## Data
 [FPL Core Insights](https://github.com/olbauday/FPL-Core-Insights) and
