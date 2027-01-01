@@ -48,3 +48,15 @@ test("a goal against ends the clean sheet, even before it costs points", () => {
 test("one defensive action short", () => {
   assert.deepEqual(F.events(F.score(picks(), squad({2: el(2, 1, 90, 2, {}, {defensive_contribution: 9})}))).map(x => x.kind).filter(k => k === "near"), ["near"]);
 });
+test("prediction counts the eleven you picked and waits for matches to end", () => {
+  const all = squad({10: el(10, 2, 0, 0), 7: el(7, 1, 0, 0)}, [fixture(1), fixture(2, "later")]), x = Object.fromEntries(TYPES.map((_, i) => [i + 1, 4]));
+  const f = F.forecast(F.score(picks(null, 4), all), x);
+  assert.equal(f.total, 44); assert.equal(f.want, 40); assert.equal(f.got, 20);      // ten starters predicted, a substitute in for 7
+  assert.equal(f.rows.at(-1).id, 7); assert.equal(f.rows.at(-1).diff, -4);
+});
+test("recap finds the bench mistake, the better captain and net transfers", () => {
+  const all = squad({14: el(14, 1, 90, 9), 12: el(12, 1, 90, 12), 1: el(1, 1, 90, 3), 11: el(11, 1, 90, 13), 99: 0}), move = (i, o, time) => ({element_in: i, element_out: o, time});
+  all.set(50, {points: 6}); const r = F.recap(F.score(picks(null, 4), all), all, [move(40, 50, "1"), move(11, 40, "2")]);
+  assert.deepEqual([r.bench.id, r.bench.over, r.bench.lost], [12, 1, 9]);             // a keeper only for a keeper
+  assert.deepEqual([r.captain.star, r.captain.lost], [11, 11]); assert.deepEqual([r.transfers.in, r.transfers.out, r.transfers.net], [[11], [50], 3]);
+});

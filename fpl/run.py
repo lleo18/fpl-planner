@@ -2,12 +2,13 @@
 app and Power BI read.   python -m fpl.run
 """
 import json
+import os
 from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
 
-from . import backtest, experts, history, model, myteam, optimise, saved, sources, videos
+from . import backtest, experts, history, model, myteam, optimise, saved, season, sources, videos
 from . import settings as S
 
 PARTS = {"pts_minutes": "minutes", "pts_goals": "goals", "pts_assists": "assists",
@@ -100,7 +101,12 @@ def main():
     record = record[record.player.isin(pool.player)]
     write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, test, fix, strength)
     write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert)
-    saved.write_web(saved.history(test, matches, pool, next_gw))
+    weeks_done = saved.history(test, matches, pool, next_gw)
+    saved.write_web(weeks_done)
+    if not os.environ.get("GITHUB_ACTIONS"):                # the website doesn't need your Power BI tables
+        for name, table in zip(("fact_my_pick", "fact_my_gameweek"), season.tables(weeks_done, pool)):
+            if len(table):
+                table.to_csv(S.OUT / f"{name}.csv", index=False, encoding="utf-8")
     print(f"\nDone. Next deadline: gameweek {next_gw}, {deadlines[next_gw]:%d %b %H:%M} UTC")
 
 

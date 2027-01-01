@@ -296,7 +296,7 @@ function fixturesView() {
 }
 function accuracyView() {
   const t = Object.entries(D.test), m = t[0][1], top = Math.max(...t.map(x => x[1].top20));
-  return `<div class="wrap" style="padding-top:24px"><h2>The model's top 20 picks averaged ${f1(m.top20)} points a week</h2><p class="muted" style="max-width:68ch;margin:6px 0 20px">Tested on this season's finished gameweeks from GW4 on. Each week the model saw only what was known before the deadline.</p>
+  return `<div class="wrap season" style="padding-top:24px">${seasonView()}<h2 style="margin-top:44px">The model's top 20 picks averaged ${f1(m.top20)} points a week</h2><p class="muted" style="max-width:68ch;margin:6px 0 20px">Tested on this season's finished gameweeks from GW4 on. Each week the model saw only what was known before the deadline.</p>
   <div class="bars" style="max-width:760px">${t.map(([n, x]) => `<span>${esc(n[0].toUpperCase() + n.slice(1))}</span><span class="bk"><i style="width:${x.top20 / top * 100}%"></i></span><span>${f1(x.top20)}</span>`).join("")}</div>
   <h3 style="margin-top:32px">All measures</h3><div class="scroll"><table style="max-width:760px"><thead><tr><th>Method</th><th>Top 20 average</th><th>Average miss</th><th>Ranking quality</th></tr></thead><tbody>${t.map(([n, x]) => `<tr><td style="font:500 16px Barlow,sans-serif">${esc(n[0].toUpperCase() + n.slice(1))}</td><td>${x.top20.toFixed(2)}</td><td>${x.mae.toFixed(2)} points</td><td>${x.rank.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
   <p class="muted" style="max-width:68ch;margin-top:16px">Ranking quality is 1 for a perfect order and 0 for guessing. Single matches are mostly luck, so even good models stay low: trust totals over several weeks more than one number, and check line-up news before the deadline.</p>
@@ -427,8 +427,41 @@ function rival(entry) {
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
 }
 
+/* ---------- saved predictions ---------- */
+/* {gameweek: {saved, predicted, players: {FPL number: [predicted, points, minutes]}}}, see fpl/saved.py */
+let past = null;
+async function savedWeeks(need) { if (!past?.[need]) try { const r = await fetch("saved.json", {cache: "no-cache"}); if (r.ok) past = await r.json(); } catch {} return past; }
+
+/* ---------- your season ---------- */
+let S = null;            // {entry, busy, error, r: FPLSeason.review()}
+async function loadSeason(entry) {
+  const job = S = {entry, busy: true};
+  try {
+    const weeks = await savedWeeks(G[0] - 1), gws = Object.keys(weeks || {}).map(Number); if (!gws.length) throw 0;
+    const [moves, ...got] = await ask([`entry/${entry}/transfers/`, ...gws.map(g => `entry/${entry}/event/${g}/picks/`)]); if (bad(moves) || got.every(bad)) throw 0;
+    job.r = FPLSeason.review(weeks, Object.fromEntries(gws.map((g, i) => [g, got[i]]).filter(x => !bad(x[1]))), moves);
+  } catch { job.error = down; }
+  job.busy = false; if (S === job && view() === "accuracy") render();
+}
+const signed = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x), good = x => `<span class="${x > 0 ? "up" : x < 0 ? "dn" : "muted"}">${x ? signed(x) : "0"}</span>`;
+function seasonView() {
+  const entry = store.active && entryOf(store.active), wrap = x => `<section><h2>Your season</h2>${x}</section>`;
+  if (!RELAY || !entry) return wrap(`<p class="muted">Add your team with its FPL ID to compare your choices with the planner's.</p>`);
+  if (S?.entry !== entry) setTimeout(() => S?.entry !== entry && loadSeason(entry));
+  if (S?.entry !== entry || S.busy) return wrap(`<p role="status">Going through your gameweeks…</p>`);
+  if (S.error) return wrap(`<p class="hint">${esc(S.error)}</p>`);
+  const r = S.r, d = r.you - r.planner, n = e => esc(byE.get(e)?.n ?? "a former player"), list = l => l.length > 3 ? `${l.length} players` : l.map(n).join(", "), t = r.rows.filter(x => x.transfers && !["wildcard", "freehit"].includes(x.chip)).sort((a, b) => b.transfers.net - a.transfers.net);
+  if (!r.rated) return wrap(`<p class="muted">There is no finished gameweek to compare yet.</p>`);
+  const deal = x => `<b>${signed(x.transfers.net) || "0"}</b> in GW${x.gw}: ${list(x.transfers.in)} in, ${list(x.transfers.out)} out`;
+  return wrap(`<p style="font-size:19px;max-width:60ch;margin:4px 0 14px">${d ? `Your line-ups and captains gave you <b>${Math.abs(d)} points ${d > 0 ? "more" : "less"}</b> than the planner's picks from the same squads would have.` : "Your line-ups and captains gave you exactly as many points as the planner's picks would have."}</p>
+   <div class="bar"><div class="fig"><b>${r.you}</b>your points, ${r.rated} GWs</div><div class="fig"><b>${r.planner}</b>with the planner's picks</div><div class="fig"><b>${Math.round(r.predicted)}</b>predicted for your team</div><div class="fig"><b>${signed(r.captain) || "0"}</b>from your captains</div><div class="fig"><b>${signed(r.lineup) || "0"}</b>from your line-ups</div><div class="fig"><b>${signed(r.transfers) || "0"}</b>from transfers</div></div>
+   ${t.length ? `<p>Best transfers: ${deal(t[0])}.</p>${t.length > 1 ? `<p>Worst: ${deal(t.at(-1))}.</p>` : ""}` : ""}
+   <div class="scroll"><table style="margin-top:14px"><thead><tr><th>Gameweek</th><th>You</th><th class="hide-s">Planner</th><th>Captain</th><th>Line-up</th><th>Transfers</th></tr></thead><tbody>${[...r.rows].reverse().map(x => `<tr><td><b>GW${x.gw}</b>${x.chip ? ` <span class="diff">${CHIP[x.chip] || esc(x.chip)}</span>` : ""}</td><td>${x.points}</td>${x.planner == null ? `<td class="muted hide-s">–</td><td class="muted">–</td><td class="muted">–</td>` : `<td class="hide-s">${x.planner}</td><td>${good(x.captain)}<small>${n(x.cap)}${x.cap !== x.plannerCap ? `, not ${n(x.plannerCap)}` : ""}</small></td><td>${good(x.lineup)}</td>`}<td>${x.transfers ? `${good(x.transfers.net)}<small>${list(x.transfers.in)}</small>` : `<span class="muted">–</span>`}</td></tr>`).join("")}</tbody></table></div>
+   <p class="muted small" style="max-width:76ch;margin-top:12px">Captain and line-up: your points minus what the planner's choice from your squad would have scored, with the same chip and automatic substitutions. Transfers: what the new players scored minus the ones you sold, over ${FPLSeason.AHEAD} gameweeks or as many as have been played, hits taken off. A free hit counts one gameweek. ${r.rows.some(x => x.saved) ? "From GW20 on, predictions are the ones saved before the deadline. Earlier ones were worked out afterwards from what was known then." : "These predictions were worked out afterwards from what was known at each deadline. From GW20 on they are saved before it."}</p>`);
+}
+
 /* ---------- live ---------- */
-const Live = FPLLiveView({esc, byE, ask, standings, most: MOST, shirt, down, clubs: D.clubs || {}, club: t => D.teams[t] || t, open: () => view() === "live", render: () => render(), entry: () => store.active && entryOf(store.active), name: () => nameOf(store.active),
+const Live = FPLLiveView({esc, byE, ask, standings, most: MOST, shirt, down, clubs: D.clubs || {}, club: t => D.teams[t] || t, open: () => view() === "live", predicted: async gw => { const w = (await savedWeeks(gw))?.[gw]; return w?.predicted ? Object.fromEntries(Object.entries(w.players).map(([e, v]) => [e, v[0] || 0])) : null; }, render: () => render(), entry: () => store.active && entryOf(store.active), name: () => nameOf(store.active),
   leagues() { myLeagues(); return mine[entryOf(store.active)]; },
   league() { const l = mine[entryOf(store.active)] || []; const last = store.teams[store.active].league; return l.some(x => x[0] === last) ? last : l[0]?.[0]; },      // the one chosen last, or your smallest
   setLeague(id) { store.teams[store.active].league = id; L = null; save(); },

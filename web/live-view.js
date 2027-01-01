@@ -22,12 +22,13 @@ window.FPLLiveView = app => {
       if (broken(status) || !status.status?.length) throw 0;
       let [live, fixtures] = rest; const gw = status.status[0].event;
       if (gw !== v.gw) {
-        const [l, f, picks, history] = await ask([`event/${gw}/live/`, fixturesPath(gw), `entry/${entry}/event/${gw}/picks/`, `entry/${entry}/history/`]);
+        const [l, f, picks, history, moves] = await ask([`event/${gw}/live/`, fixturesPath(gw), `entry/${entry}/event/${gw}/picks/`, `entry/${entry}/history/`, `entry/${entry}/transfers/`]);
         if (picks?.error === 404) { v.error = `FPL has no GW${gw} squad for this team.`; throw 1; }
         if ([l, f, picks, history].some(broken)) throw 0;
-        [live, fixtures] = [l, f]; Object.assign(v, {gw, picks, history, rivals: null, league: null});
+        [live, fixtures] = [l, f]; Object.assign(v, {gw, picks, history, moves: broken(moves) ? null : moves.filter(t => t.event === gw), x: null, rivals: null, league: null});
       }
       if (broken(live) || broken(fixtures)) throw 0;
+      v.x ??= await app.predicted(gw);
       fixtures.sort((a, b) => (a.kickoff_time || "9").localeCompare(b.kickoff_time || "9") || a.id - b.id);
       v.data = {live, fixtures}; v.at = Date.now(); v.error = ""; remember(v);
     } catch (e) { if (e !== 1) v.error = e?.message === "400" ? "old" : "down"; }
@@ -110,7 +111,27 @@ window.FPLLiveView = app => {
     if (!help.length && !hurt.length) return chooser() + `<p>No player left who changes anything between you and the others. Go to sleep.</p>`;
     return chooser() + `<p class="tt-c">Points you gain or lose on the ${many(V.rivals.length, "rival")} in ${esc(V.league.name)}</p><h4 class="tt-good">Shout for these</h4>${help.slice(0, 7).map(x => row(x, 1)).join("") || "<p>Nobody. It is a long evening.</p>"}<h4 class="tt-bad">Hide behind the sofa</h4>${hurt.slice(0, 7).map(x => row(x)).join("") || "<p>Nobody can hurt you. Enjoy it.</p>"}`;
   }
-  const PAGES = [[201, "Squad news", "r", news], [202, "Matches", "g", matches], [203, "League", "y", table], [204, "Cheer for", "c", cheer]];
+  const f1 = x => (Math.round(x * 10) / 10).toFixed(1), pm = x => (x < -.049 ? "−" : "+") + f1(Math.abs(x));
+  function forecast() {
+    if (!V.x) return `<p>No saved predictions for GW${V.gw}.</p>`;
+    const f = FPLLive.forecast(V.me, V.x), d = f.got - f.want, good = f.rows.filter(r => r.diff > 0).slice(0, 5), bad = f.rows.filter(r => r.diff < 0).slice(-5).reverse();
+    if (!f.over) return `<p>The planner expected ${f1(f.total)} points from your team. Nobody has finished a match yet, so it can still claim to be right.</p>`;
+    const row = r => `<tr><td>${name(r.id)}</td><td>${f1(r.want)}</td><td>${r.got}</td><td class="${r.diff > 0 ? "tt-good" : "tt-bad"}">${pm(r.diff)}</td></tr>`, head = `<thead><tr><th>Player</th><th>Expected</th><th>Got</th><th><span class="vh">Difference</span></th></tr></thead>`;
+    const say = Math.abs(d) < 4 ? "Boringly close to the prediction." : d > 15 ? "The prediction would like to apologise." : d > 0 ? "Better than expected. Take the credit." : d < -15 ? "The prediction is hiding. So should you." : "Behind the prediction. Blame the prediction.";
+    return `<p class="tt-big ${d >= 0 ? "tt-good" : "tt-bad"}">${pm(d)}</p><p>${f.over < f.size ? `After ${f.over} of ${f.size} players` : "Final"}: ${f.got} points, ${f1(f.want)} expected. ${say}</p>
+      ${good.length ? `<h4 class="tt-good">Beat the prediction</h4><table class="tt-table tt-first">${head}<tbody>${good.map(row).join("")}</tbody></table>` : ""}${bad.length ? `<h4 class="tt-bad">Fell short</h4><table class="tt-table tt-first">${head}<tbody>${bad.map(row).join("")}</tbody></table>` : ""}<p class="tt-c">The captain's numbers include the armband.${V.me.cost ? ` Your −${V.me.cost} for transfers is not in these numbers.` : ""}</p>`;
+  }
+  function recap() {
+    if (!V.me.rows.some(p => p.played)) return `<p>Nothing to judge yet. Your decisions are still perfect.</p>`;
+    const r = FPLLive.recap(V.me, V.all, V.moves || []), part = (title, points, text, tone) => `<div class="tt-item"><p class="tt-meta"><span>${title}</span><b>${points}</b></p><p class="tt-${tone}">${text}</p></div>`, names = l => l.map(name).join(", ");
+    const c = r.captain, t = r.transfers, b = r.bench;
+    return `${r.done ? "" : `<p class="tt-c">So far. Some of your players are still to finish.</p>`}
+      ${part("Best pick", `${r.best.points * r.best.mult} pts`, `${name(r.best.id)}. You saw it coming, obviously.`, "good")}
+      ${c ? part("Captain", `${c.points} pts`, c.lost ? `${name(c.id)}. ${name(c.star)} would have given you ${c.lost} more.` : `${name(c.id)}. Nobody in your eleven would have been better.`, c.lost ? "dry" : "good") : ""}
+      ${part("Worst bench decision", b ? `−${b.lost}` : "", b ? `${name(b.id)} sat on your bench while ${name(b.over)} played.` : V.me.chip === "bboost" ? "Bench boost. Nobody was left out." : "None. Your bench deserved to sit there.", b ? "bad" : "good")}
+      ${!V.moves ? "" : t ? part("Transfers", plus(t.net) || "0", t.in.length > 4 ? `${t.in.length} new players got ${t.got} points. The ones you sold got ${t.lost}.` : `${names(t.in)} got ${t.got}. ${names(t.out)}, now sold, got ${t.lost}.${t.cost ? ` The hit cost ${t.cost}.` : ""}`, t.net > 0 ? "good" : t.net < 0 ? "bad" : "dry") : part("Transfers", "", "None. Patience, or you forgot.", "dry")}`;
+  }
+  const PAGES = [[201, "Squad news", "r", news], [202, "Matches", "g", matches], [203, "League", "y", table], [204, "Cheer for", "c", cheer], [205, "Prediction", "w", forecast], [206, "Recap", "m", recap]];
   const stamp = () => new Date().toLocaleString("en-GB", {weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"}).replace(",", "");
   const screen = () => { const [n, title, , body] = PAGES.find(p => p[0] === page);
     return `<section class="tt" aria-label="Text TV"><p class="tt-top"><span id="tt-no">${digits ? digits.padEnd(3, "-") : n}</span><span>TEXT TV</span><span id="tt-clock">${stamp()}</span></p><h3 class="tt-title">${title}</h3><div class="tt-body">${body()}</div><div class="tt-keys">${PAGES.map(([k, t, c]) => `<button class="tt-${c}" data-ttx="${k}" aria-pressed="${k === page}">${t}</button>`).join("")}</div></section>`; };
@@ -127,7 +148,7 @@ window.FPLLiveView = app => {
     const LABEL = {minutes: "Minutes", goals_scored: "Goals", assists: "Assists", clean_sheets: "Clean sheet", goals_conceded: "Goals conceded", own_goals: "Own goals", penalties_saved: "Penalties saved", penalties_missed: "Penalties missed", yellow_cards: "Yellow cards", red_cards: "Red cards", saves: "Saves", bonus: "Bonus", defensive_contribution: "Defensive actions"};
     const rows = p.matches.map(m => `<h3>${match(m.f)}, ${clock(m.f)}</h3><table><thead><tr><th>What</th><th>How many</th><th>Points</th></tr></thead><tbody>${Object.entries(m.stats).map(([k, s]) => `<tr><td>${LABEL[k] || esc(k.replaceAll("_", " "))}</td><td>${s.value}</td><td>${s.points}</td></tr>`).join("")}${m.bonus ? `<tr><td>Expected bonus</td><td>–</td><td>${m.bonus}</td></tr>` : ""}</tbody></table>`).join("");
     const s = p.stats, xg = +s.expected_goals || 0, xa = +s.expected_assists || 0;
-    app.dialog(`<div class="det"><button class="x" data-act="close">Close</button><h2>${name(id)}</h2><p class="muted">${p.points} points${p.mult > 1 ? `, ×${p.mult} with the armband: ${p.points * p.mult}` : !p.mult ? ", not counted for your team" : ""}</p>${rows || "<p>No match this gameweek.</p>"}<p class="muted small" style="margin-top:12px">Chances worth ${xg.toFixed(2)} goals and ${xa.toFixed(2)} assists. Bonus score ${s.bps ?? 0}.</p></div>`);
+    app.dialog(`<div class="det"><button class="x" data-act="close">Close</button><h2>${name(id)}</h2><p class="muted">${p.points} points${p.mult > 1 ? `, ×${p.mult} with the armband: ${p.points * p.mult}` : !p.mult ? ", not counted for your team" : ""}${V.x?.[id] != null ? `. Predicted ${f1(V.x[id])}` : ""}</p>${rows || "<p>No match this gameweek.</p>"}<p class="muted small" style="margin-top:12px">Chances worth ${xg.toFixed(2)} goals and ${xa.toFixed(2)} assists. Bonus score ${s.bps ?? 0}.</p></div>`);
   }
 
   function view() {
@@ -139,7 +160,7 @@ window.FPLLiveView = app => {
     app.leagues();                                          // starts fetching your leagues, for your place at the top
     const lg = V.league, r = lg && V.rivals?.length ? standings().find(r => r.me) : null, xi = me.rows.slice(0, 11);
     return `<div class="band"><div class="team"><section class="left"><div class="bar">
-      <div class="fig"><b>${me.points}</b>points, GW${V.gw}</div><div class="fig"><b>${me.extra}</b>of them expected bonus</div>
+      <div class="fig"><b>${me.points}</b>points, GW${V.gw}</div>${V.x ? `<div class="fig"><b>${f1(FPLLive.forecast(me, V.x).total)}</b>predicted</div>` : ""}<div class="fig"><b>${me.extra}</b>expected bonus, included</div>
       <div class="fig"><b>${me.playing} / ${me.toPlay}</b>playing now / to play</div>
       ${r ? `<div class="fig"><b>${th(r.rank)}</b>of ${V.rivals.length + 1} in ${esc(lg.name)}</div>` : ""}</div>
       ${V.error ? `<p class="hint" role="status">FPL isn't answering right now. These numbers are from ${time(V.at)}.</p>` : ""}
