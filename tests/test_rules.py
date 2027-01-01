@@ -38,6 +38,25 @@ def test_team_from_api(monkeypatch):
     assert team["bank"] == 0.5 and team["gw"] == 19
 
 
+def test_last_gameweek_counts_when_the_season_list_lags():
+    history = {"current": [{"event": 1, "event_transfers": 0}, {"event": 2, "event_transfers": 0}], "chips": []}
+    picks = {"active_chip": None, "entry_history": {"event_transfers": 2}}
+    full = myteam.with_latest(history, picks, 3)
+    assert myteam.free_transfers(full["current"], full["chips"], 4) == 1
+
+
+def test_last_known_squad_is_kept_while_fpl_is_closed(monkeypatch, tmp_path):
+    monkeypatch.setattr(myteam.S, "MY_TEAM", tmp_path / "mine.json")
+    monkeypatch.setattr(myteam.S, "LAST_TEAM", tmp_path / "data" / "last.json")
+    (tmp_path / "mine.json").write_text('{"gw": 19}')
+    shown = {"gw": 20}
+    monkeypatch.setattr(myteam, "from_api", lambda gw, elements: shown)
+    assert myteam.load(19, {1: 1}) == {"gw": 19}          # entered by hand, still current
+    assert myteam.load(20, {1: 1}) == {"gw": 20}
+    shown = None
+    assert myteam.load(21, {1: 1}) == {"gw": 20}          # FPL is closed: not back to the old one
+
+
 def test_availability():
     kicks = [NOW + 2 * DAY, NOW + 6 * DAY, NOW + 17 * DAY]
     assert list(availability("d", 75, "Knock", kicks, NOW))[0] == 0.75

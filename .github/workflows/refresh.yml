@@ -33,6 +33,11 @@ jobs:
           path: data/videos           # each video is read only once
           key: videos-${{ github.run_id }}
           restore-keys: videos-
+      - uses: actions/cache@v6
+        with:
+          path: data/my_team.json     # the last squad FPL showed, for when FPL is closed
+          key: my-team-${{ github.run_id }}
+          restore-keys: my-team-
       - run: python -m fpl.run
         env:
           GEMINI_KEY: ${{ secrets.GEMINI_KEY }}     # optional, for tips from videos

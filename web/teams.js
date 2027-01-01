@@ -13,8 +13,17 @@ const FPLTeam = {
     return free;
   },
 
+  /* the season list can lag behind the squad, so take the last gameweek from the squad itself */
+  withLatest(history, picks, gw) {
+    const current = [...history.current], chips = [...history.chips];
+    if (!current.some(h => h.event === gw)) current.push({event: gw, event_transfers: picks.entry_history.event_transfers || 0});
+    if (picks.active_chip && !chips.some(c => c.event === gw)) chips.push({event: gw, name: picks.active_chip});
+    return {current, chips};
+  },
+
   /* find: FPL's own player number -> {id, c: price, sp: price at the start of the season} */
-  fromApi({picks, history, transfers}, find, next) {
+  fromApi({picks, latest = picks, history, transfers}, find, next) {
+    history = FPLTeam.withLatest(history, latest, next - 1);
     const freehits = history.chips.filter(c => c.name === "freehit").map(c => c.event), bought = {};
     [...transfers].filter(t => t.event < next && !freehits.includes(t.event)).sort((a, b) => a.time < b.time ? -1 : 1).forEach(t => bought[t.element_in] = t.element_in_cost / 10);
     return {gw: next, bank: picks.entry_history.bank / 10, chip: null, free_transfers: FPLTeam.freeTransfers(history.current, history.chips, next), source: "FPL",

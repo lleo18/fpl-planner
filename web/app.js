@@ -39,13 +39,16 @@ if (!G.includes(ui.from)) ui.from = G[0];
 if (!G.includes(ui.a) || !G.includes(ui.b)) { ui.a = G[0]; ui.b = G[Math.min(3, G.length - 1)]; }
 ui.cmp = ui.cmp.filter(i => P.has(i)); ui.keep = ui.keep.filter(i => P.has(i));
 let sel = null, swapping = false, shown = 40, undo = [];
+/* A team's latest squad from FPL. The page's own team can be fetched here too, when FPL shows it before the next refresh. */
+const base = k => { const t = store.teams[k] || {}; return k !== "site" ? t.team : D.team && t.newer?.gw > D.team.gw ? t.newer : D.team; };
+const late = () => !!store.active && !!entryOf(store.active) && base(store.active)?.gw < G[0];
 /* Switch to one of the saved teams. "site" is the one that comes with the page. Your own corrections (fix) last until
    FPL shows a newer squad. A team added by hand moves on to the next gameweek by itself. */
 function use(k) {
   const t = store.teams[k] ??= {};
   if (k !== "site" && t.team && !t.entry && t.team.gw < G[0]) {
     t.team.free_transfers = Math.min(5, t.team.free_transfers + G[0] - t.team.gw); t.team.gw = G[0]; t.team.chip = null; t.stamp = stampOf(t.team); }
-  const live = k === "site" ? D.team : t.team; if (!live) { T = draft = null; store.active = null; return; }
+  const live = base(k); if (!live) { T = draft = null; store.active = null; return; }
   T = t.fix && t.fixOf === stampOf(live) ? t.fix : live; store.active = k; stamp = stampOf(T); TC = T.chip === "triple captain" && T.gw === G[0];
   for (const p of T.squad) if (!P.has(p.player)) P.set(p.player, unknown(p.player, p.pos, p.sell));
   orig = T.squad.map(p => p.player); sell = new Map(T.squad.map(p => [p.player, p.sell]));
@@ -54,7 +57,7 @@ function use(k) {
 /* a player FPL has but our data doesn't know yet */
 const unknown = (id, pos = "MID", c = 4) => ({id, n: "New player", f: "", t: "?", p: pos, c, o: 0, s: "u", news: "Not in our data yet", tot: 0, st: 0, mins: 0, xg: 0, xa: 0, g: [], vs: [], last: [], x: {}, luck: 0, key: ""});
 /* keep the changes you tried as your real squad, for transfers FPL doesn't show yet */
-function correct(team) { const t = store.teams[store.active]; if (store.active === "site" || t.entry) { t.fix = team; t.fixOf = stampOf(store.active === "site" ? D.team : t.team); } else t.team = team; delete t.draft; use(store.active); }
+function correct(team) { const t = store.teams[store.active]; if (store.active === "site" || t.entry) { t.fix = team; t.fixOf = stampOf(base(store.active)); } else t.team = team; delete t.draft; use(store.active); }
 const siteName = D.owner || "This site's team", nameOf = k => k === "site" ? siteName : store.teams[k]?.name || "My team";
 const entryOf = k => k === "site" ? D.entry : store.teams[k]?.entry;
 const worth = p => sell.get(p.id) ?? p.c;
@@ -112,7 +115,7 @@ function teamView() {
    <div class="field-of-play">${POS.map(k => `<div class="line">${xi.filter(i => P.get(i).p === k).map(i => card(i, k, gws)).join("")}</div>`).join("")}</div>
    <div class="bench"><div class="small" style="padding-left:6px">Bench</div><div class="line">${draft.ids.slice(11).map(i => card(i, "", gws)).join("")}</div></div>
    <div class="row" style="margin-top:12px"><button data-act="best" ${best - total < 0.05 ? "disabled" : ""}>Pick best line-up${best - total >= 0.05 ? ` (+${f1(best - total)})` : ""}</button><button data-act="undo" ${undo.length ? "" : "disabled"}>Undo</button><button data-act="reset">Reset to my real team</button>${c.inn.length && c.bank > -.05 ? `<button data-act="keepreal">I made these transfers</button>` : ""}<button data-act="edit">Edit squad, bank and transfers</button></div>
-   <p class="small" style="margin-top:12px">Tap a player for details, captaincy or a transfer. This is a sandbox: nothing here changes your real FPL team. Squad from ${esc(T.source)}. FPL shows a squad only after each deadline, so if you have made transfers since, try them here and press “I made these transfers”.</p>${T.gw < G[0] ? `<p class="hint" style="margin-top:10px"><span>This squad is from before the GW${T.gw} deadline.</span>${RELAY && entryOf(store.active) ? `<button data-act="refetch">Get the new one</button>` : ""}</p>` : ""}
+   <p class="small" style="margin-top:12px">Tap a player for details, captaincy or a transfer. This is a sandbox: nothing here changes your real FPL team. Squad from ${esc(T.source)}. FPL shows a squad only after each deadline, so if you have made transfers since, try them here and press “I made these transfers”.</p>${late() ? lateBox() : ""}
   </section><section class="right"><h2>${s && !swapping ? "Replace " + esc(s.n) : "Player picker"}</h2>
    <div class="filters">${posBtns("pos")}
     <label class="field">Sort by<select id="sort" data-ui="sort">${opts([["pts", "Predicted, 3 GWs"], ["val", "Points per £m"], ["dif", "Differential score"], ["haul", "Chance of a 10+ score"], ["c", "Price"]], ui.sort)}</select></label>
@@ -306,11 +309,15 @@ async function ask(paths) { const out = [];
   return out; }
 const bad = x => !x || x.error, down = "FPL isn't answering right now. It often closes for a while around a deadline. Try again in a few minutes.";
 const squadOf = (d, price) => d.ids.map(i => ({player: i, pos: P.get(i).p, sell: price(i), captain: i === d.cap, vice: i === d.vice}));
-let note = "", busy = false;
+let note = "", busy = false, closed = false, again = 0;
+const lateBox = () => `<p class="hint" role="status" style="margin-top:10px"><span>This squad is from before the GW${base(store.active).gw} deadline, so your latest transfers are missing. ${busy ? "Getting the new one…" : closed ? "FPL is closed while it updates, often for an hour or more after a deadline. Your new squad will appear here once FPL opens." : "Your new squad will appear here once FPL shows it."}</span>${RELAY ? `<button data-act="refetch" ${busy ? "disabled" : ""}>Try now</button>` : ""}</p>`;
+/* after a deadline, keep asking for the new squad while the page is open */
+function catchUp() { clearTimeout(again); if (!RELAY || !late()) return; if (!document.hidden && !busy) fetchTeam(entryOf(store.active), true); again = setTimeout(catchUp, 3e5); }
 async function fetchTeam(text, quiet) {
   const id = num(text); note = ""; if (!id) { note = "That doesn't look like a team ID. It is a number, such as 1234567."; return render(); }
-  if (id === D.entry && D.team && !quiet) { use("site"); location.hash = "team"; return render(); }
-  busy = true; if (!quiet) render(); const last = G[0] - 1;
+  const site = id === D.entry && !!D.team, k = site ? "site" : "e" + id;
+  if (site && base("site").gw >= G[0]) { use("site"); location.hash = "team"; return render(); }
+  busy = true; if (!quiet || view() === "team") render(); const last = G[0] - 1;
   try {
     const [who, history, transfers, picks, before] = await ask([`entry/${id}/`, `entry/${id}/history/`, `entry/${id}/transfers/`, `entry/${id}/event/${last}/picks/`, `entry/${id}/event/${Math.max(1, last - 1)}/picks/`]);
     if (who?.error === 404) note = `FPL has no team with the ID ${id}.`;
@@ -318,12 +325,14 @@ async function fetchTeam(text, quiet) {
     else if (bad(picks)) note = picks?.error === 404 ? "FPL hasn't published a squad for this team yet. Add it by hand below." : down;
     else {
       const used = picks.active_chip === "freehit" && !bad(before) ? before : picks;      // a free hit squad goes back
-      const team = FPLTeam.fromApi({picks: used, history, transfers}, (e, k) => byE.get(e) || {id: -e, c: 4}, G[0]);
+      const team = FPLTeam.fromApi({picks: used, latest: picks, history, transfers}, (e, k) => byE.get(e) || {id: -e, c: 4}, G[0]);
       team.squad.forEach((p, i) => p.pos = POS[used.picks[i].element_type - 1]);
-      const k = "e" + id; store.teams[k] = {...store.teams[k], name: who.name, entry: id, team}; busy = false; use(k); if (!quiet) location.hash = "team"; return render();
+      store.teams[k] = site ? {...store.teams[k], newer: team} : {...store.teams[k], name: who.name, entry: id, team}; busy = closed = false;
+      if (quiet && store.active !== k) return save();       // you have moved on to another team
+      use(k); if (!quiet) location.hash = "team"; return render();
     }
   } catch { note = down; }
-  busy = false; if (quiet) note = ""; render();
+  busy = false; closed = note === down; if (quiet || store.active === k) note = ""; if (!quiet || view() === "team") render();
 }
 let build = {ids: [], sell: {}, name: "My team", bank: "0", free: "1", chip: "", q: "", edit: false};
 function startBuild(edit) { note = ""; build = edit && T ? {ids: [...orig], sell: Object.fromEntries(sell), name: nameOf(store.active), bank: f1(T.bank), free: String(T.free_transfers), chip: T.chip || "", q: "", edit: true} : {ids: [], sell: {}, name: "My team", bank: "0", free: "1", chip: "", q: "", edit: false}; }
@@ -451,7 +460,7 @@ document.addEventListener("input", e => { const el = e.target, k = el.dataset.ui
   if (el.dataset.b) { build[el.dataset.b] = el.value; if (el.dataset.b === "q") $("#found").innerHTML = found(); return; }
   if (el.dataset.sell) { build.sell[el.dataset.sell] = el.value; return; }
   if (el.id === "mylg") return el.value && loadLeague(el.value);
-  if (el.id === "who") { if (el.value === "+") { startBuild(false); location.hash = "setup"; } else { use(el.value); if (view() === "setup") location.hash = "team"; else render(); } return; }
+  if (el.id === "who") { if (el.value === "+") { startBuild(false); location.hash = "setup"; } else { use(el.value); closed = false; catchUp(); if (view() === "setup") location.hash = "team"; else render(); } return; }
   if (!k) return; ui[k] = el.type === "checkbox" ? el.checked : typeof ui[k] === "number" ? +el.value : el.value; shown = 40; save();
   if (k === "q") $("#picks").innerHTML = picks(); else if (k === "lq") $("#list").innerHTML = list(); else render(); });
 addEventListener("hashchange", () => { render(); scrollTo(0, 0); });
@@ -459,5 +468,5 @@ const when = new Date(D.deadline), fmt = x => x.toLocaleString("en-GB", {weekday
 $("#dl").innerHTML = `GW${G[0]} deadline <b>${fmt(when)}</b> your time. Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}.`;
 if (store.active) use(store.active);
 render();
-if (T && T.gw < G[0] && RELAY && store.active !== "site" && entryOf(store.active)) fetchTeam(entryOf(store.active), true);
+catchUp(); document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); });
 }

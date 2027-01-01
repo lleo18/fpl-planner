@@ -16,3 +16,8 @@ test("free hit buys don't change what was paid", () => {
   const t = F.fromApi({picks, transfers, history: {current: [week(1, 0), week(2, 1), week(3, 1)], chips: [{event: 3, name: "freehit"}]}}, () => ({id: 22, c: 6.3, sp: 5.5}), 4);
   assert.deepEqual([t.squad[0].sell, t.bank, t.gw], [6.1, .5, 4]);
 });
+test("the last gameweek counts even when FPL's season list lags", () => {
+  const latest = {active_chip: null, entry_history: {bank: 5, event_transfers: 2}, picks: []};
+  const t = F.fromApi({picks: latest, transfers: [], history: {current: [week(1, 0), week(2, 0)], chips: []}}, () => null, 4);
+  assert.equal(t.free_transfers, 1);
+});
