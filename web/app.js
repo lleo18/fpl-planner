@@ -38,11 +38,11 @@ const ui = Object.assign({from: G[0], weeks: 5, pos: "ALL", q: "", max: 16, sort
 if (!G.includes(ui.from)) ui.from = G[0];
 if (!G.includes(ui.a) || !G.includes(ui.b)) { ui.a = G[0]; ui.b = G[Math.min(3, G.length - 1)]; }
 ui.cmp = ui.cmp.filter(i => P.has(i)); ui.keep = ui.keep.filter(i => P.has(i));
-/* minutes you corrected yourself: {player: {gameweek: minutes per match}}. Kept in this browser, and dropped once the gameweek has begun */
+/* minutes you corrected yourself: {player: {gameweek: minutes per match}}. Dropped once the gameweek has begun */
 store.mins ??= {};
 for (const i of Object.keys(store.mins)) { for (const g of Object.keys(store.mins[i])) if (!G.includes(+g)) delete store.mins[i][g]; if (!Object.keys(store.mins[i]).length) delete store.mins[i]; else if (P.has(+i)) FPLMinutes.apply(P.get(+i), store.mins[i]); }
 const corrected = () => Object.keys(store.mins).map(Number).filter(i => P.get(i)?.fixed);
-function setMins(i, fix) { const p = P.get(i); if (Object.keys(fix).length) store.mins[i] = fix; else delete store.mins[i]; FPLMinutes.apply(p, fix); minsChanged(); save(); render(); info(i, true); }
+function setMins(i, fix) { const p = P.get(i); if (Object.keys(fix).length) store.mins[i] = fix; else delete store.mins[i]; FPLMinutes.apply(p, fix); minsChanged(); Sync.touch("mins"); save(); render(); info(i, true); }
 /* plans and line-ups worked out with the old minutes no longer hold */
 function minsChanged() { solving?.terminate(); solving = null; solveNote = chipNote = ""; sync(); }
 let sel = null, swapping = false, shown = 40, undo = [];
@@ -83,11 +83,12 @@ const transfer = (gw, out, inn) => { const w = week(gw); w.moves = FPLPlan.add(w
 /* a player FPL has but our data doesn't know yet */
 const unknown = (id, pos = "MID", c = 4) => ({id, n: "New player", f: "", t: "?", p: pos, c, o: 0, s: "u", news: "Not in our data yet", tot: 0, st: 0, mins: 0, xg: 0, xa: 0, g: [], vs: [], last: [], x: {}, luck: 0, key: ""});
 /* keep the changes you tried as your real squad, for transfers FPL doesn't show yet */
-function correct(team) { const t = store.teams[store.active]; if (store.active === "site" || t.entry) { t.fix = team; t.fixOf = stampOf(base(store.active)); } else t.team = team; const w = {...draft?.w}; delete w[G[0]]; t.draft = {w}; use(store.active); }
+function correct(team) { const t = store.teams[store.active]; if (store.active === "site" || t.entry) { t.fix = team; t.fixOf = stampOf(base(store.active)); } else t.team = team; const w = {...draft?.w}; delete w[G[0]]; t.draft = {w}; use(store.active); touched(); }
 const siteName = D.owner || "This site's team", nameOf = k => k === "site" ? siteName : store.teams[k]?.name || "My team";
 const entryOf = k => k === "site" ? D.entry : store.teams[k]?.entry;
 const worth = p => sell.get(p.id) ?? p.c;
-const change = fn => { undo.push(JSON.stringify(draft)); lost = []; fn(); sync(); sel = null; swapping = false; save(); render(); };
+const touched = () => Sync.touch("t:" + store.active);      // you changed this team or its plan yourself
+const change = fn => { undo.push(JSON.stringify(draft)); lost = []; fn(); sync(); sel = null; swapping = false; touched(); save(); render(); };
 
 /* ---------- squad logic ---------- */
 function bestXI(ids, gw, chip = draft?.w[gw]?.chip) {              // best legal line-up and captain for one gameweek
@@ -478,9 +479,9 @@ async function fetchTeam(text, quiet) {
       const used = picks.active_chip === "freehit" && !bad(before) ? before : picks;      // a free hit squad goes back
       const team = FPLTeam.fromApi({picks: used, latest: picks, history, transfers}, (e, k) => byE.get(e) || {id: -e, c: 4}, G[0]);
       team.squad.forEach((p, i) => p.pos = POS[used.picks[i].element_type - 1]);
-      store.teams[k] = site ? {...store.teams[k], newer: team} : {...store.teams[k], name: who.name, entry: id, team}; busy = closed = false;
+      const added = !store.teams[k]; store.teams[k] = site ? {...store.teams[k], newer: team} : {...store.teams[k], name: who.name, entry: id, team}; busy = closed = false;
       if (quiet && store.active !== k) return save();       // you have moved on to another team
-      use(k); if (!quiet) location.hash = "team"; return render();
+      use(k); if (added) touched(); if (!quiet) location.hash = "team"; return render();
     }
   } catch { note = down; }
   busy = false; closed = note === down; if (quiet || store.active === k) note = ""; if (!quiet || view() === "team") render();
@@ -500,15 +501,15 @@ function saveBuild() {
   const team = {gw: G[0], bank, free_transfers: free, chip: b.chip || null, played: b.edit ? T.played : [], source: b.edit && entryOf(store.active) ? "FPL, with your own changes" : "you, added by hand", squad: squadOf(order, i => Math.round(amount(b.sell[i] ?? P.get(i).c) * 10) / 10)};
   const name = b.name.trim().slice(0, 40) || "My team";
   if (b.edit) { if (store.active !== "site") store.teams[store.active].name = name; correct(team); }
-  else { const k = "m" + Date.now(); store.teams[k] = {name, team}; use(k); }
+  else { const k = "m" + Date.now(); store.teams[k] = {name, team}; use(k); touched(); }
   location.hash = "team";
 }
-function removeTeam() { delete store.teams[store.active]; const next = Object.keys(store.teams)[0]; T = draft = null; store.active = null; if (next) use(next); else save(); location.hash = "team"; }
+function removeTeam() { touched(); delete store.teams[store.active]; const next = Object.keys(store.teams)[0]; T = draft = null; store.active = null; if (next) use(next); else save(); location.hash = "team"; }
 const byId = () => RELAY ? `<h3>With your FPL team ID</h3><p class="muted">Open your team's Points page on the FPL website. The ID is the number after “entry” in the address. You can also paste the whole address here.</p>
   <div class="row" style="margin-top:10px"><input id="entry" aria-label="FPL team ID" placeholder="Team ID or address" inputmode="url" style="flex:0 1 300px"><button class="go" data-act="byid" ${busy ? "disabled" : ""}>${busy ? "Getting your team…" : "Get my team"}</button></div>` : "";
 const noteBox = () => note ? `<p class="hint" role="alert" style="margin-top:14px">${esc(note)}</p>` : "";
-function welcome() { return `<div class="wrap setup"><h2>Whose team do you want to plan?</h2><p class="muted" style="max-width:68ch">Your team is saved only in this browser. Nothing here can change your real FPL team.</p>${byId()}${noteBox()}
-  <h3>${RELAY ? "Or another way" : "Pick one"}</h3><div class="row" style="margin-top:10px"><button data-act="add" ${RELAY ? "" : `class="go"`}>Add my team by hand</button>${D.team ? `<button data-act="site">Look around with ${esc(siteName)}</button>` : ""}</div></div>`; }
+function welcome() { return `<div class="wrap setup"><h2>Whose team do you want to plan?</h2><p class="muted" style="max-width:68ch">Your team is saved in this browser, and online only if you turn on syncing. Nothing here can change your real FPL team.</p>${byId()}${noteBox()}
+  <h3>${RELAY ? "Or another way" : "Pick one"}</h3><div class="row" style="margin-top:10px"><button data-act="add" ${RELAY ? "" : `class="go"`}>Add my team by hand</button>${D.team ? `<button data-act="site">Look around with ${esc(siteName)}</button>` : ""}</div>${Sync.codeBox()}${Sync.noteBox()}</div>`; }
 function setupView() {
   const b = build, field = (k, t, x = "") => `<label class="field">${t}<input data-b="${k}" id="b-${k}" value="${esc(b[k])}" ${x}></label>`, spent = b.ids.length;
   return `<div class="wrap setup"><h2>${b.edit ? "Edit " + esc(b.name) : "Add a team"}</h2>${b.edit ? `<p class="muted">Use this when FPL doesn't show your latest squad yet.</p>` : byId() + `<h3>By hand</h3>`}
@@ -519,7 +520,7 @@ function setupView() {
    ${noteBox()}<div class="row" style="margin-top:14px"><button class="go" data-act="savebuild">Save team</button>${b.edit && store.active !== "site" ? `<button data-act="remove">Remove this team</button>` : ""}</div></div>`;
 }
 /* five groups in the menu. The pages of the open group show in a second row. Live and mini-leagues need the relay. */
-const MENU = [["Home", [["week"]]], ["My team", [["team", "Pitch"], ["transfers", "Transfers"]]], ["Live", RELAY ? [["live"]] : []],
+const MENU = [["Home", [["week"]]], ["My team", [["team", "Pitch"], ["transfers", "Transfers"], ...(window.FPL_SYNC ? [["devices", "Sync and alerts"]] : [])]], ["Live", RELAY ? [["live"]] : []],
   ["Players", [["players", "Predictions"], ["fixtures", "Fixtures"], ["tips", "Expert tips"]]], ["League", [...(RELAY ? [["league", "Mini-league"]] : []), ["accuracy", "Season"]]]].filter(m => m[1].length);
 function menu() {
   const v = view(), group = MENU.find(m => m[1].some(p => p[0] === v)), here = (on, kind) => on ? ` aria-current="${kind}"` : "";
@@ -626,8 +627,19 @@ const Live = FPLLiveView({esc, byE, ask, standings, most: MOST, shirt, down, clu
   dialog(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }});
 const liveView = () => !T ? welcome() : Live.view();
 
+/* ---------- the same plan on all devices, and alerts ---------- */
+const Sync = FPLSync({store, url: window.FPL_SYNC, esc, save, name: nameOf, open: () => view() === "devices", render: () => render(),
+  go(k) { use(k); location.hash = "team"; },
+  /* plans arrived from another device */
+  changed() { Object.assign(ui, {keep: store.ui.keep.filter(i => P.has(i))}); for (const p of D.players) if (p.fixed || store.mins[p.id]) FPLMinutes.apply(p, store.mins[p.id]); minsChanged();
+    if (store.active && (store.active === "site" || store.teams[store.active])) use(store.active); else { const k = Object.keys(store.teams)[0]; T = draft = null; store.active = null; if (k) use(k); else save(); }
+    if (dlg.open) dlg.close(); render(); },
+  /* who to warn about, and what the reminder says: the squad after this gameweek's planned transfers */
+  watch() { const w = T && first(); if (!w || T.gw !== G[0]) return null; const n = i => P.get(i)?.n ?? "?", spare = w.moves.map(m => `${n(m[0])} to ${n(m[1])}`);
+    return {team: store.active, gw: G[0], entry: entryOf(store.active) || null, ids: w.all.map(i => P.get(i)?.e).filter(Boolean), note: `${spare.length ? `Your plan: ${spare.slice(0, 4).join(", ")}${spare.length > 4 ? ` and ${spare.length - 4} more` : ""}.` : "No transfers planned."}${w.chip ? ` ${FPLPlan.CHIPS[w.chip]}.` : ""} Captain ${n(w.cap)}.`}; }});
+
 /* ---------- wiring ---------- */
-const views = {week: weekView, team: teamView, live: liveView, setup: setupView, league: leagueView, transfers: transfersView, players: playersView, tips: tipsView, fixtures: fixturesView, accuracy: accuracyView};
+const views = {week: weekView, team: teamView, live: liveView, setup: setupView, league: leagueView, transfers: transfersView, players: playersView, tips: tipsView, fixtures: fixturesView, accuracy: accuracyView, devices: () => window.FPL_SYNC ? Sync.view() : teamView()};
 const view = () => views[location.hash.slice(1)] ? location.hash.slice(1) : T ? "week" : "team";
 function render() { header(); const v = view(), id = document.activeElement?.id; main.innerHTML = views[v]();
   if (id) document.getElementById(id)?.focus({preventScroll: true});
@@ -639,15 +651,15 @@ const acts = {
   usePlan, chipweeks: compareChips,
   refetch() { fetchTeam(entryOf(store.active)); }, savebuild: saveBuild, remove: removeTeam, loadleague() { loadLeague($("#lid").value); },
   cancel() { sel = null; swapping = false; },
-  undo() { draft = JSON.parse(undo.pop()); lost = []; sync(); sel = null; swapping = false; }, more() { shown += 60; }, clearcmp() { ui.cmp = []; },
-  clearmins() { for (const i of corrected()) FPLMinutes.apply(P.get(i)); store.mins = {}; minsChanged(); },
+  undo() { touched(); draft = JSON.parse(undo.pop()); lost = []; sync(); sel = null; swapping = false; }, more() { shown += 60; }, clearcmp() { ui.cmp = []; },
+  clearmins() { for (const i of corrected()) FPLMinutes.apply(P.get(i)); store.mins = {}; minsChanged(); Sync.touch("mins"); },
   reset() { change(() => { draft = fresh(); }); },
   best() { change(() => { const l = lineup(cur().all, ui.from); setLine(w => Object.assign(w, {line: l.ids, cap: l.cap, vice: l.vice})); }); },
 };
 const toast = t => { const h = document.createElement("p"); h.className = "hint"; h.setAttribute("role", "status"); h.textContent = t; $("#picks").prepend(h); };
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) { if (e.target === dlg) dlg.close(); return; } const d = b.dataset;
-  if (d.act === "close") return dlg.close(); if (d.act === "compare") return compare(); if (Live.click(d)) return;
+  if (d.act === "close") return dlg.close(); if (d.act === "compare") return compare(); if (Live.click(d) || Sync.click(d)) return;
   if (d.act === "byid") return fetchTeam($("#entry").value);
   if (d.drop) { build.ids = build.ids.filter(i => i !== +d.drop); return render(); }
   if (d.addp) { build.ids.push(+d.addp); build.q = ""; return render(); }
@@ -658,7 +670,7 @@ document.addEventListener("click", e => {
   if (d.mins) return quickMins(d.mins, +d.id);
   if (d.gw) { ui.from = +d.gw; sel = null; swapping = false; save(); return render(); }
   if (d.drops) return change(() => { const w = week(); w.moves = w.moves.filter(m => m[0] !== +d.drops); });
-  if (d.keep) { const i = +d.keep; ui.keep = ui.keep.includes(i) ? ui.keep.filter(x => x !== i) : [...ui.keep, i]; save(); return render(); }
+  if (d.keep) { const i = +d.keep; ui.keep = ui.keep.includes(i) ? ui.keep.filter(x => x !== i) : [...ui.keep, i]; Sync.touch("keep"); save(); return render(); }
   if (d.pl) { const i = +d.pl; if (!swapping) return info(i); if (i === sel || !canSwap(sel, i)) return;
     return change(() => setLine(w => { const l = w.line, x = l.indexOf(sel), y = l.indexOf(i); [l[x], l[y]] = [l[y], l[x]];
       const xi = l.slice(0, 11), byPts = xi.filter(j => j !== w.cap && j !== w.vice).sort((m, n) => pts(P.get(n), ui.from) - pts(P.get(m), ui.from));
@@ -670,7 +682,7 @@ document.addEventListener("click", e => {
     if (!clubOK(ids)) return toast(`That would be a fourth player from ${D.teams[P.get(n).t]}. The limit is three.`); return change(() => transfer(ui.from, sel, n)); }
   if (d.move) { const m = moves[+d.move]; ui.from = G[0]; change(() => m.o.forEach((o, k) => { const n = m.n.filter(p => p.p === o.p)[m.o.slice(0, k).filter(q => q.p === o.p).length]; transfer(G[0], o.id, n.id); })); location.hash = "team"; }
 });
-document.addEventListener("input", e => { const el = e.target, k = el.dataset.ui; if (el.dataset.cmp) { const i = +el.dataset.cmp; ui.cmp = el.checked ? [...ui.cmp, i].slice(-3) : ui.cmp.filter(x => x !== i); save(); return render(); }
+document.addEventListener("input", e => { const el = e.target, k = el.dataset.ui; if (Sync.input(el)) return; if (el.dataset.cmp) { const i = +el.dataset.cmp; ui.cmp = el.checked ? [...ui.cmp, i].slice(-3) : ui.cmp.filter(x => x !== i); save(); return render(); }
   if (el.dataset.b) { build[el.dataset.b] = el.value; if (el.dataset.b === "q") $("#found").innerHTML = found(); return; }
   if (el.dataset.sell) { build.sell[el.dataset.sell] = el.value; return; }
   if (el.id === "chip") return change(() => { week().chip = el.value || null; });
@@ -687,5 +699,6 @@ render();
 /* An open page keeps running the old code, so look now and then whether a newer version is online */
 async function newer() { if (document.hidden || !D.code) return; try { const r = await fetch("version.json", {cache: "no-cache"}), v = r.ok && await r.json(); if (v && v.code !== D.code) $("#newer").hidden = false; } catch {} }
 setInterval(newer, 3e5); document.addEventListener("visibilitychange", newer); $("#newer button").addEventListener("click", () => location.reload());
-catchUp(); Live.start(); document.addEventListener("visibilitychange", () => { if (!document.hidden) { catchUp(); Live.start(); } });
+const born = Date.now(), app = matchMedia("(display-mode: standalone)").matches;      // opened from the Home Screen there is no reload button, so old numbers are replaced when you come back
+Sync.begin(); catchUp(); Live.start(); document.addEventListener("visibilitychange", () => { if (document.hidden) return; if (app && Date.now() - born > 2 * 36e5 && !dlg.open && view() !== "setup" && navigator.onLine) return location.reload(); catchUp(); Live.start(); });
 }

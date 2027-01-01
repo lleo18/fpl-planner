@@ -5,3 +5,4 @@ __pycache__/
 web/data.js
 web/saved.json
 web/version.json
+web/alerts.json

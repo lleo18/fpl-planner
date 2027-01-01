@@ -32,6 +32,7 @@ tab and turn the workflow back on.
 | `fpl/saved.py` | Keeps the predictions made before each deadline |
 | `fpl/run.py` | Runs everything in order |
 | `relay/worker.js` | Fetches public teams and leagues for the web app |
+| `sync/worker.js` | Keeps plans the same on all devices and sends alerts |
 | `web/` | The web app: plain HTML and JavaScript |
 | `config/my_team.json` | Your squad, selling prices, bank and free transfers |
 
@@ -51,6 +52,18 @@ By hand works everywhere. Loading by team ID and comparing with a mini-league ne
 because FPL doesn't let other web pages read its data. Put its address in `web/config.js`.
 The transfer plan for these teams is solved in the browser with [HiGHS](https://highs.dev) (`web/vendor`, MIT licence),
 using the same rules as `fpl/optimise.py`.
+
+## Sync and alerts
+Under My team > Sync and alerts, anyone can connect their devices with a short code and turn on alerts: a reminder before each
+deadline and a warning when a player in the squad gets injured. It needs the small service in `sync/`, which runs on Cloudflare.
+- Each set of devices shares a long random key made in the browser. The service keeps only a fingerprint of it, so a team ID opens nothing.
+- For every team, and for your own minutes, the newest edit wins (`web/sync.js`).
+- `fpl/run.py` writes `web/alerts.json` every hour: the deadlines and every flagged player. The service reads it every 10 minutes.
+- On an iPhone, alerts work only after the page is added to the Home Screen. `web/sw.js` shows them.
+
+To set up the service: make a D1 database, make a Worker named `fpl-sync` with the code in `sync/worker.js`, bind the database as `DB`,
+and add the Cron Trigger `*/10 * * * *`. Open the Worker's address to check all three. Its address goes in `web/config.js`. It makes its own
+alert keys, so there are no secrets to save. Tests in `tests/sync.test.js`.
 
 ## Live
 The Live page shows your squad's points during matches, a live mini-league table and which players to cheer for, next to
@@ -91,4 +104,4 @@ Settings > Secrets and variables > Actions as `GEMINI_KEY`. Never put it in a fi
 rivals for the place. `python -m fpl.minutes` learns the weights again and prints the test on both seasons.
 Team news in `config/tips.json` can carry `chance` (0, 25, 50, 75 or 100 percent to play in that gameweek) and `back`
 (the date an injured player returns). Those feed the predictions. Rumours never do.
-In the web app, open a player to put in your own minutes. They are kept only in that browser.
+In the web app, open a player to put in your own minutes. They are kept in that browser, and on the devices you have connected.
