@@ -13,6 +13,7 @@ test("expected bonus shares places when scores are equal", () => {
   assert.deepEqual(b([[1, 30], [2, 20], [3, 10], [4, 5]]), {1: 3, 2: 2, 3: 1});
   assert.deepEqual(b([[1, 30], [2, 30], [3, 10], [4, 5]]), {1: 3, 2: 3, 3: 1});
   assert.deepEqual(b([[1, 30], [2, 20], [3, 20], [4, 5]]), {1: 3, 2: 2, 3: 2});
+  assert.equal(F.bonus({...fixture(1, "on", [[1, 30]]), minutes: 8}).size, 0);          // too early to say
   assert.equal(F.bonus(fixture(1, "done", [[1, 30]], [[1, 3]])).size, 0);       // FPL has added it already
 });
 test("captain, triple captain, bench boost and hits", () => {
@@ -59,4 +60,8 @@ test("recap finds the bench mistake, the better captain and net transfers", () =
   all.set(50, {points: 6}); const r = F.recap(F.score(picks(null, 4), all), all, [move(40, 50, "1"), move(11, 40, "2")]);
   assert.deepEqual([r.bench.id, r.bench.over, r.bench.lost], [12, 1, 9]);             // a keeper only for a keeper
   assert.deepEqual([r.captain.star, r.captain.lost], [11, 11]); assert.deepEqual([r.transfers.in, r.transfers.out, r.transfers.net], [[11], [50], 3]);
+});
+test("recap doesn't judge a captain or bench who are still to finish", () => {
+  const all = squad({10: el(10, 2, 0, 0), 14: el(14, 2, 30, 9)}, [fixture(1), {...fixture(2, "on"), minutes: 30}]), r = F.recap(F.score(picks(), all), all, []);
+  assert.ok(r.captain.waiting); assert.equal(r.captain.lost, 0); assert.equal(r.bench, null);
 });

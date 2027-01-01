@@ -117,7 +117,7 @@ def main():
     record = record[record.player.isin(pool.player)]
     write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, test, fix, strength)
     write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals)
-    weeks_done = saved.history(test, matches, pool, next_gw)
+    weeks_done = saved.history(matches, pool, next_gw)
     saved.write_web(weeks_done)
     if not os.environ.get("GITHUB_ACTIONS"):                # the website doesn't need your Power BI tables
         for name, table in zip(("fact_my_pick", "fact_my_gameweek"), season.tables(weeks_done, pool)):

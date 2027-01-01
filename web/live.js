@@ -2,10 +2,11 @@
 /* The rules of a live gameweek. No page code here, so it can be tested alone.
    data: {live: FPL's event/N/live, fixtures: FPL's fixtures for that gameweek}. Players are FPL's own numbers (element). */
 const FPLLive = {
-  /* expected bonus in one match: the three best bonus scores get 3, 2 and 1, and equal scores share the better one */
+  /* expected bonus in one match: the three best bonus scores get 3, 2 and 1, and equal scores share the better one.
+     Early in a match the scores mean little, so nothing is expected before the hour. */
   bonus(fixture) {
     const of = k => { const s = (fixture.stats || []).find(x => x.identifier === k); return s ? [...s.h, ...s.a] : []; };
-    if (!fixture.started || of("bonus").length) return new Map();         // nothing yet, or FPL has already added it
+    if (!fixture.started || fixture.minutes < 60 || of("bonus").length) return new Map();         // nothing yet, or FPL has already added it
     const bps = of("bps").filter(x => x.value > 0), out = new Map();
     for (const x of bps) { const rank = 1 + bps.filter(y => y.value > x.value).length; if (rank <= 3) out.set(x.element, 4 - rank); }
     return out;
@@ -61,7 +62,8 @@ const FPLLive = {
       for (const r of theirs) { const d = ((mine.get(id) || 0) - (r.get(id) || 0)) * worth; if (d) { swings.set(d, (swings.get(d) || 0) + 1); net += d; } }
       if (net) out.push({id, what: clean && open ? "clean sheet" : "goal", net, mine: mine.get(id) || 0, swings: [...swings].sort((a, b) => net > 0 ? b[0] - a[0] : a[0] - b[0])});
     }
-    return {help: out.filter(x => x.net > 0).sort((a, b) => b.net - a.net), hurt: out.filter(x => x.net < 0).sort((a, b) => a.net - b.net)};
+    const now = x => all.get(x.id).on ? 1 : 0;                                // players on the pitch right now come first
+    return {help: out.filter(x => x.net > 0).sort((a, b) => now(b) - now(a) || b.net - a.net), hurt: out.filter(x => x.net < 0).sort((a, b) => now(b) - now(a) || a.net - b.net)};
   },
 
   /* Points against the prediction made before the deadline. x: {player: predicted points}. The bet is the eleven you picked, so a
@@ -77,10 +79,10 @@ const FPLLive = {
   /* The decisions of the gameweek, judged by what happened. moves: this gameweek's transfers from FPL. */
   recap(me, all, moves) {
     const on = me.rows.filter(p => p.mult), best = [...on].sort((a, b) => b.points * b.mult - a.points * a.mult)[0];
-    const arm = me.rows.find(p => p.id === me.armband), star = me.rows.filter(p => p.slot <= 11).sort((a, b) => b.points - a.points)[0];
-    const captain = arm && {id: arm.id, points: arm.points * arm.mult, star: star.id, lost: Math.max(0, star.points - arm.points) * Math.max(0, arm.mult - 1)};
+    const arm = me.rows.find(p => p.id === me.armband), star = me.rows.filter(p => p.slot <= 11 && !p.left).sort((a, b) => b.points - a.points)[0];
+    const captain = arm && {id: arm.id, points: arm.points * arm.mult, waiting: !!arm.left, star: star?.id, lost: arm.left || !star ? 0 : Math.max(0, star.points - arm.points) * Math.max(0, arm.mult - 1)};
     const least = {1: 1, 2: 3, 3: 2, 4: 1}, n = t => on.filter(p => p.type === t).length; let bench = null;
-    for (const b of me.rows.filter(p => !p.mult)) for (const s of on) {
+    for (const b of me.rows.filter(p => !p.mult && !p.left)) for (const s of on.filter(p => !p.left)) {
       const legal = b.type === s.type || (b.type !== 1 && s.type !== 1 && n(s.type) > least[s.type]), lost = b.points - s.points;
       if (legal && lost > (bench?.lost || 0)) bench = {id: b.id, over: s.id, lost}; }
     const inn = new Set(), out = new Set();          // a player bought and sold again in the same week cancels out
