@@ -90,7 +90,7 @@ def main():
     seen = experts.videos()
     people = list(zip(pool.player, pool.name.fillna(""), pool.full_name, pool.team.map(teams.name)))
     expert = dict(tips=experts.tips(set(pool.player)), videos=experts.shown(seen),
-                  spoken=videos.tips(seen, next_gw, people),
+                  spoken=videos.tips(seen, next_gw, people, set(pool.player[pool.chance <= 25])),
                   top=experts.top_managers(next_gw - 1, elements))
 
     print("5/5  Writing files for the web app and Power BI")
