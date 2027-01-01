@@ -29,6 +29,7 @@ tab and turn the workflow back on.
 | `fpl/myteam.py` | Reads your squad (it can't change it) |
 | `fpl/experts.py` | Collects expert tips, new videos and the top 50 managers' squads |
 | `fpl/videos.py` | Picks tips out of FPL videos with Google's Gemini (optional) |
+| `fpl/saved.py` | Keeps the predictions made before each deadline |
 | `fpl/run.py` | Runs everything in order |
 | `relay/worker.js` | Fetches public teams and leagues for the web app |
 | `web/` | The web app: plain HTML and JavaScript |
