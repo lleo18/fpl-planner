@@ -77,10 +77,12 @@ window.FPLLiveView = app => {
   const TONE = {good: ["goal", "brace", "hattrick", "goal4", "assist", "assist2", "haul", "clean", "saves", "pensave", "defcon", "bonus", "bonusmaybe", "subin"], bad: ["penmiss", "owngoal", "red", "yellow", "conceded", "capblank"], bench: ["benchpain", "benchluck"]};
   const tone = k => Object.keys(TONE).find(t => TONE[t].includes(k)) || "dry";
   const match = f => `${clubs[f.team_h]} ${f.started ? `${f.team_h_score}–${f.team_a_score}` : "–"} ${clubs[f.team_a]}`;
+  /* The score now is shown once at the top. Beside an event it would read as the score when it happened, which FPL doesn't tell. */
   function news() {
     const next = V.data.fixtures.find(f => !f.started && f.kickoff_time), on = V.data.fixtures.filter(f => f.started && !f.finished_provisional), mine = V.me.toPlay;
     if (!V.events.length) return `${on.length ? `<p class="tt-c">${on.map(f => `${match(f)} ${clock(f)}`).join("<br>")}</p><p>${V.me.playing ? `${V.me.rows.filter(p => p.mult && p.on).map(p => name(p.id)).join(", ")} on the pitch. Nothing big has happened yet.` : "None of your players are in this one. Just enjoy the football."}</p>` : ""}<p class="tt-c">${next ? `${on.length ? "Next:" : "Nothing yet."} ${match(next)} kicks off ${clock(next)}.` : "Nothing to report."}</p><p>${many(mine, "player")} of yours still to play. Stay calm. Get snacks.</p>`;
-    return V.events.slice(0, 30).map(e => `<div class="tt-item"><p class="tt-meta"><span>${e.minute ? `${e.minute}' ` : ""}${match(e.match)}</span><b>${e.total ? `${e.points} pts` : e.points ? plus(e.points) : ""}</b></p><p class="tt-${tone(e.kind)}">${esc(e.text)}</p></div>`).join("");
+    const yours = on.filter(f => V.me.rows.some(p => p.matches.some(m => m.f.id === f.id)));
+    return (yours.length ? `<p class="tt-c">${yours.map(f => `Now: ${match(f)} ${clock(f)}`).join("<br>")}</p>` : "") + V.events.slice(0, 30).map(e => `<div class="tt-item"><p class="tt-meta"><span>${e.minute ? `${e.minute}' ` : ""}${clubs[e.match.team_h]}–${clubs[e.match.team_a]}</span><b>${e.total ? `${e.points} pts` : e.points ? plus(e.points) : ""}</b></p><p class="tt-${tone(e.kind)}">${esc(e.text)}</p></div>`).join("");
   }
   function matches() {
     const own = new Set(V.me.rows.map(p => p.id)); let last = "";
