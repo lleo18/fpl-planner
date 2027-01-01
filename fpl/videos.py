@@ -38,7 +38,7 @@ SHAPE = {"type": "OBJECT", "required": ["gameweek", "tips"], "properties": {
 
 def ask(video, key, model=MODELS[0]):
     """Send one YouTube link to Gemini and return its answer."""
-    body = {"contents": [{"parts": [{"fileData": {"fileUri": video["url"]}}, {"text": PROMPT}]}],
+    body = {"contents": [{"parts": [{"fileData": {"fileUri": video["url"]}}, {"text": f"{PROMPT}\nThe video's title, which often names the captain or a sale: {video['title']}"}]}],
             "generationConfig": {"responseMimeType": "application/json", "responseSchema": SHAPE,
                                  "mediaResolution": "MEDIA_RESOLUTION_LOW", "temperature": 0}}
     request = urllib.request.Request(URL.format(model), json.dumps(body).encode(), {
@@ -90,8 +90,11 @@ def find(name, club, people):
     return fits[0][0] if len(fits) == 1 else None
 
 
-def rows(video, answer, gw, people):
-    """Turn an answer into tips, dropping anything for another gameweek or an unclear player."""
+def rows(video, answer, gw, people, out_injured=()):
+    """Turn an answer into tips, dropping another gameweek, an unclear player, or a pick who won't play.
+
+    Gemini can mishear a name. A captain or buy tip for a player who is out is most likely that.
+    """
     if answer["gameweek"] != gw:
         return []
     out, seen = [], set()
@@ -99,6 +102,8 @@ def rows(video, answer, gw, people):
         player, kind = find(t.get("player", ""), t.get("club", ""), people), t.get("kind")
         reason = " ".join(str(t.get("reason", "")).split())
         if player is None or kind not in KINDS or not reason or (player, kind) in seen:
+            continue
+        if player in out_injured and kind in ("buy", "captain"):
             continue
         seen.add((player, kind))
         at = max(0, int(t.get("seconds") or 0))
@@ -108,7 +113,7 @@ def rows(video, answer, gw, people):
     return out
 
 
-def tips(videos, gw, people):
+def tips(videos, gw, people, out_injured=()):
     """Tips from recent videos. Never stops the run: a video that fails is tried again next time."""
     key, now = os.environ.get("GEMINI_KEY"), datetime.now(timezone.utc)
     oldest = (now - timedelta(days=5)).strftime("%Y-%m-%d")
@@ -134,7 +139,7 @@ def tips(videos, gw, people):
                     failed.write_text("x\n" * (tries + 1))
         if saved.exists():
             answer = json.loads(saved.read_text(encoding="utf-8"))
-            good = rows(video, answer, gw, people)
+            good = rows(video, answer, gw, people, out_injured)
             print(f"     {video['channel']}, GW{answer['gameweek']}: {len(good)} of {len(answer['tips'])} tips kept")
             for tip in good:
                 print(f"       {tip['url'].split('&t=')[-1]:>6} {tip['kind']} {tip['name']}: {tip['text']}")

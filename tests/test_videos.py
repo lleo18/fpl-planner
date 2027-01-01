@@ -64,3 +64,8 @@ def test_a_busy_model_is_replaced_by_the_next(monkeypatch):
     monkeypatch.setattr(videos, "ask", ask)
     assert videos.ask_any(VIDEO, "k", videos.time.time() + 60) == "answer"
     assert used == videos.MODELS[:2]
+
+
+def test_a_captain_who_is_injured_is_taken_as_misheard():
+    answer = dict(gameweek=19, tips=[{**TIP, "kind": "captain"}, {**TIP, "kind": "sell"}])
+    assert [t["kind"] for t in videos.rows(VIDEO, answer, 19, PEOPLE, {1})] == ["sell"]
