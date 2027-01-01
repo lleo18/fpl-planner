@@ -136,9 +136,26 @@ def write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, te
          "fact_model_test")
 
 
+def price_forecast(live):
+    """FPL's own price forecast: when prices change next, and how close each player is.
+    FPL calls a player "calibrating" while it has no forecast for him, so he is left out."""
+    config = (live or {}).get("game_config") or {}
+    nights = config.get("settings", {}).get("price_change_deadlines") or []
+    known = [e for e in (live or {}).get("elements", []) if e.get("price_change_projections")]
+    ready = [e for e in known if not e.get("price_change_calibrating")]
+    close = {}
+    for e in ready:
+        ahead = [float(x["projected_percent"] or 0)
+                 for x in sorted(e["price_change_projections"], key=lambda x: x["offset"])]
+        if max(map(abs, ahead)) >= 50:
+            close[e["code"]] = [float(e.get("price_change_percent") or 0), ahead, e.get("price_change_locked_until")]
+    return dict(nights=nights, paused=not ready or not nights), close
+
+
 def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert):
     start = {e["code"]: (e["now_cost"] - e["cost_change_start"]) / 10 for e in live["elements"]} if live else {}
     code = teams.short_name.to_dict()
+    price_info, price_close = price_forecast(live)
     r1, r2 = (lambda x: round(float(x), 1)), (lambda x: round(float(x), 2))
     by_player = dict(tuple(pred.groupby("player")))
     rec = {k: d for k, d in record.groupby("player")}
@@ -160,7 +177,8 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
             id=int(p.player), e=int(p.id), sp=start.get(p.player), n=p.name if isinstance(p.name, str) else p.full_name, f=p.full_name,
             t=code[p.team], p=p.pos, c=r1(p.price), o=r1(p.owned), s=p.status, news=p.news or "",
             tot=int(p.total), st=int(p.starts or 0), mins=int(p.season_minutes or 0),
-            xg=r1(p.season_xg), xa=r1(p.season_xa), g=games, vs=vs, last=last))
+            xg=r1(p.season_xg), xa=r1(p.season_xa), g=games, vs=vs, last=last,
+            **({"pc": price_close[p.player]} if p.player in price_close else {})))
     sides = pred.drop_duplicates(["team", "gw", "opp"]).sort_values("date")
     fx = {code[t]: [[int(x.gw), code[x.opp], int(x.is_home), r2(x.team_xg), r2(x.cs)]
                     for x in d.itertuples()] for t, d in sides.groupby("team")}
@@ -172,7 +190,7 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
         clubs={int(r.id): r.short_name for r in teams.itertuples()},      # FPL's club number -> short name
         fixtures=fx,
         strength={code[t]: [r2(strength["attack"][t]), r2(strength["defence"][t])] for t in fx_teams},
-        players=players, team=team, entry=S.ENTRY_ID, owner=S.OWNER, plan=moves, expert=expert, test=json.loads(scores.to_json(orient="index")))
+        players=players, prices=price_info, team=team, entry=S.ENTRY_ID, owner=S.OWNER, plan=moves, expert=expert, test=json.loads(scores.to_json(orient="index")))
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=int)
     S.WEB.mkdir(exist_ok=True)
     (S.WEB / "data.js").write_text("window.FPL = " + text + ";\n", encoding="utf-8")

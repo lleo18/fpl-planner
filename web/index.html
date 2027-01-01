@@ -67,6 +67,9 @@ td.big{font-weight:700;font-size:21px}
 /* teams and leagues */
 .setup{max-width:900px;padding-top:24px}.setup h3{margin-top:26px}.slot{display:grid;grid-template-columns:minmax(0,1fr) 92px auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 0}.slot small{display:block;color:var(--mute);font-size:14px}.slot input,.short input{width:92px}.setup .pick{grid-template-columns:minmax(0,1fr) 44px 52px}
 .you td{background:var(--soft)}
+/* price changes */
+.prices{background:var(--card);color:var(--ink);border-radius:8px;padding:10px 14px 12px;margin-bottom:12px}.prices ul{list-style:none;margin:0;padding:0}.prices li{padding:6px 0 0}.two .prices{background:var(--soft);margin-bottom:28px}
+.up,.down{display:inline-block;border-radius:5px;padding:1px 7px;font-size:13px;font-weight:600;white-space:nowrap}.up{background:light-dark(#d3efdc,#1d4a30)}.down{background:light-dark(#fbdcd6,#5a2820)}.late{font-weight:600}
 /* transfers */
 .two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px;padding-top:24px}
 .move{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 16px;align-items:center}
@@ -110,4 +113,4 @@ dialog{border:0;border-radius:14px;padding:0;width:min(620px,calc(100vw - 24px))
 <p class="dl" id="dl"></p></div></header>
 <main id="main"><p class="wrap">Loading predictions…</p></main>
 <dialog id="dlg" aria-label="Player details"></dialog>
-<script src="data.js"></script><script src="config.js"></script><script src="teams.js"></script><script src="live.js"></script><script src="comments.js"></script><script src="live-view.js"></script><script src="app.js"></script></body></html>
+<script src="data.js"></script><script src="config.js"></script><script src="teams.js"></script><script src="prices.js"></script><script src="live.js"></script><script src="comments.js"></script><script src="live-view.js"></script><script src="app.js"></script></body></html>

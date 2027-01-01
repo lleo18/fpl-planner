@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from fpl import myteam, optimise
+from fpl import myteam, optimise, run
 from fpl.model import availability, poisson
 
 DAY = pd.Timedelta(days=1)
@@ -83,3 +83,17 @@ def test_plan_is_legal():
         assert [sum(players[i]["pos"] == p for i in now) for p in ("GKP", "DEF", "MID", "FWD")] == [2, 5, 5, 3]
         teams = [players[i]["team"] for i in now]
         assert max(teams.count(t) for t in teams) <= 3
+
+
+def test_price_forecast():
+    element = lambda code, calibrating, *ahead: dict(
+        code=code, price_change_calibrating=calibrating, price_change_percent="12.5", price_change_locked_until=None,
+        price_change_projections=[dict(offset=i, projected_percent=str(x), likelihood=0) for i, x in enumerate(ahead)])
+    live = dict(elements=[element(1, False, 60, 90, 101.5), element(2, False, 0, 1, 2), element(3, True, 0, 0, 0)],
+                game_config=dict(settings=dict(price_change_deadlines=["a", "b", "c"])))
+    info, close = run.price_forecast(live)
+    assert info == dict(nights=["a", "b", "c"], paused=False)
+    assert close == {1: [12.5, [60, 90, 101.5], None]}
+    live["elements"] = live["elements"][2:]
+    assert run.price_forecast(live)[0]["paused"]                  # nobody has a forecast yet
+    assert run.price_forecast(None)[0]["paused"]                  # FPL isn't answering
