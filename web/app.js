@@ -34,7 +34,7 @@ const save = () => { try { store.ui = ui; if (T) Object.assign(store.teams[store
 let T = null, stamp = "", draft = null, TC = false, orig = [], sell = new Map();
 const fresh = () => ({ids: T.squad.map(p => p.player), cap: T.squad.find(p => p.captain)?.player, vice: T.squad.find(p => p.vice)?.player, log: []});
 const G = D.gws;
-const ui = Object.assign({from: G[0], pos: "ALL", q: "", max: 16, sort: "pts", afford: false, lpos: "ALL", lq: "", lsort: "pts", lmax: 16, lown: 100, a: G[0], b: G[Math.min(3, G.length - 1)], hor: 3, moves: 1, own: 100, dmax: 20, keep: [], cmp: [], fx: "xg", tmine: false}, store.ui);
+const ui = Object.assign({from: G[0], weeks: 5, pos: "ALL", q: "", max: 16, sort: "pts", afford: false, lpos: "ALL", lq: "", lsort: "pts", lmax: 16, lown: 100, a: G[0], b: G[Math.min(3, G.length - 1)], hor: 3, moves: 1, own: 100, dmax: 20, keep: [], cmp: [], fx: "xg", tmine: false}, store.ui);
 if (!G.includes(ui.from)) ui.from = G[0];
 if (!G.includes(ui.a) || !G.includes(ui.b)) { ui.a = G[0]; ui.b = G[Math.min(3, G.length - 1)]; }
 ui.cmp = ui.cmp.filter(i => P.has(i)); ui.keep = ui.keep.filter(i => P.has(i));
@@ -81,7 +81,8 @@ function lineup(ids, gw) { const by = (x, y) => pts(P.get(y), gw) - pts(P.get(x)
   return {ids: [...b.xi, ...rest], cap: b.cap, vice: b.xi.filter(i => i !== b.cap).sort(by)[0]}; }
 const legalXI = ids => { const n = {}; ids.slice(0, 11).forEach(i => n[P.get(i).p] = (n[P.get(i).p] || 0) + 1); return n.GKP === 1 && n.DEF >= 3 && n.MID >= 2 && n.FWD >= 1; };
 const clubOK = ids => { const n = {}; return ids.every(i => (n[P.get(i).t] = (n[P.get(i).t] || 0) + 1) <= 3); };
-const span = () => G.slice(G.indexOf(ui.from), G.indexOf(ui.from) + 3);
+/* the gameweeks shown on My team: ui.weeks of them from ui.from, or fewer where the predictions end */
+const span = () => G.slice(G.indexOf(ui.from), G.indexOf(ui.from) + ui.weeks);
 
 /* ---------- pieces ---------- */
 const heat = x => `background:color-mix(in oklab,var(--heat) ${Math.round(Math.max(0, Math.min(1, (x - 2.2) / 4.4)) ** 1.5 * 84 + 4)}%,var(--card))`;
@@ -105,12 +106,12 @@ function teamView() {
   if (!T) return welcome();
   const gws = span(), xi = draft.ids.slice(0, 11), c = cost(draft.ids);
   const total = xi.reduce((a, i) => a + pts(P.get(i), ui.from), 0) + pts(P.get(draft.cap) || {x: {}}, ui.from) * (TC && ui.from === T.gw ? 2 : 1);
-  const best = bestXI(draft.ids, ui.from).total;
+  const best = bestXI(draft.ids, ui.from).total, n = gws.length;
   const s = sel && P.get(sel);
-  return `<div class="band"><div class="team"><section class="left"><div class="bar">
+  return `<div class="band"><div class="team${n > 3 ? " tight" : ""}${n > 5 ? " long" : ""}" style="--n:${n};--c:${n > 5 ? Math.ceil(n / 2) : n};--cs:${n === 4 ? 2 : Math.min(n, 3)}"><section class="left"><div class="bar">
    <div class="fig"><b>${f1(total - c.hit)}</b>points, GW${ui.from}</div><div class="fig"><b>${money(c.bank)}</b>in the bank</div>
    <div class="fig"><b>${c.inn.length} / ${T.free_transfers}</b>free transfers${c.hit ? `, −${c.hit} points` : ""}</div>
-   <div class="row" style="margin-left:auto"><button data-act="prev" aria-label="Earlier gameweek" ${ui.from === G[0] ? "disabled" : ""}>←</button><b>GW${ui.from}</b><button data-act="next" aria-label="Later gameweek" ${gws.length < 3 || G.indexOf(ui.from) + 3 >= G.length ? "disabled" : ""}>→</button></div></div>
+   <div class="row" style="margin-left:auto"><select id="weeks" data-ui="weeks" aria-label="How many gameweeks to show">${opts(G.map((_, i) => [i + 1, i ? `${i + 1} gameweeks` : "1 gameweek"]), Math.min(ui.weeks, G.length))}</select><button data-act="prev" aria-label="Earlier gameweek" ${ui.from === G[0] ? "disabled" : ""}>←</button><b>GW${ui.from}</b><button data-act="next" aria-label="Later gameweek" ${ui.from === G.at(-1) ? "disabled" : ""}>→</button></div></div>
    ${swapping ? `<p class="hint"><span>Pick who swaps with ${esc(s.n)}</span><button data-act="cancel">Cancel</button></p>` : s ? `<p class="hint"><span>Replacing ${esc(s.n)}: choose a player from the list</span><button data-act="cancel">Cancel</button></p>` : ""}
    ${late() ? lateBox() : ""}
    <div class="field-of-play">${POS.map(k => `<div class="line">${xi.filter(i => P.get(i).p === k).map(i => card(i, k, gws)).join("")}</div>`).join("")}</div>
@@ -119,7 +120,7 @@ function teamView() {
    <p class="small" style="margin-top:12px">Tap a player for details, captaincy or a transfer. This is a sandbox: nothing here changes your real FPL team. Squad from ${esc(T.source)}. FPL shows a squad only after each deadline, so if you have made transfers since, try them here and press “I made these transfers”.</p>
   </section><section class="right"><h2>${s && !swapping ? "Replace " + esc(s.n) : "Player picker"}</h2>
    <div class="filters">${posBtns("pos")}
-    <label class="field">Sort by<select id="sort" data-ui="sort">${opts([["pts", "Predicted, 3 GWs"], ["val", "Points per £m"], ["dif", "Differential score"], ["haul", "Chance of a 10+ score"], ["c", "Price"]], ui.sort)}</select></label>
+    <label class="field">Sort by<select id="sort" data-ui="sort">${opts([["pts", `Predicted, ${n} GW${n > 1 ? "s" : ""}`], ["val", "Points per £m"], ["dif", "Differential score"], ["haul", "Chance of a 10+ score"], ["c", "Price"]], ui.sort)}</select></label>
     <label class="field">Price<select id="max" data-ui="max">${opts(prices, ui.max)}</select></label>
     <label class="field">Search<input type="search" id="q" data-ui="q" value="${esc(ui.q)}" placeholder="Player or club"></label>
     <label class="row"><input type="checkbox" id="afford" data-ui="afford" style="min-height:22px;width:22px" ${ui.afford ? "checked" : ""}>Affordable only</label></div>
@@ -130,7 +131,7 @@ function picks() {
   const gws = span(), s = !swapping && sel && P.get(sel), q = plain(ui.q), key = sorter(ui.sort, gws), bank = cost(draft.ids).bank;
   const pos = s ? s.p : ui.pos, room = s ? bank + (orig.includes(s.id) ? worth(s) : s.c) : bank + Math.max(...draft.ids.filter(i => pos === "ALL" || P.get(i).p === pos).map(i => worth(P.get(i))));
   const list = D.players.filter(p => p.s !== "u" && (pos === "ALL" || p.p === pos) && p.c <= ui.max && p.key.includes(q) && !draft.ids.includes(p.id) && (!(ui.afford || s) || (orig.includes(p.id) ? worth(p) : p.c) <= room + 1e-6)).sort((a, b) => key(b) - key(a)).slice(0, 30);
-  return `<div class="pick small muted" style="border:0"><span>Player</span><span class="num small">£m</span><span style="text-align:center">GW${gws[0]}–${gws.at(-1)}</span><span style="text-align:right">Total</span></div>` + (list.map(p => `<button class="pick" data-pick="${p.id}"><span><b>${p.s !== "a" ? "⚠ " : ""}${esc(p.n)}</b><small>${esc(p.t)} · ${p.p} · ${f1(p.o)}%</small></span><span class="num">${f1(p.c)}</span>${cells(p, gws)}<span class="num">${f1(sum(p, gws))}</span></button>`).join("") || `<p>No player fits these filters.</p>`);
+  return `<div class="pick small muted" style="border:0"><span>Player</span><span class="num small">£m</span><span style="text-align:center">GW${gws[0]}${gws.length > 1 ? "–" + gws.at(-1) : ""}</span><span style="text-align:right">Total</span></div>${gws.length < Math.min(ui.weeks, G.length) ? `<p class="small muted">Predictions end at GW${G.at(-1)}.</p>` : ""}` + (list.map(p => `<button class="pick" data-pick="${p.id}"><span><b>${p.s !== "a" ? "⚠ " : ""}${esc(p.n)}</b><small>${esc(p.t)} · ${p.p} · ${f1(p.o)}%</small></span><span class="num">${f1(p.c)}</span>${cells(p, gws)}<span class="num">${f1(sum(p, gws))}</span></button>`).join("") || `<p>No player fits these filters.</p>`);
 }
 
 /* ---------- transfers ---------- */
