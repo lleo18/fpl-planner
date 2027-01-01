@@ -53,6 +53,14 @@ test("a goal against ends the clean sheet, even before it costs points", () => {
   const all = squad({2: el(2, 1, 60, 2, {}, {goals_conceded: 1}), 3: el(3, 1, 60, 2)}, [fixture(1, "on")]), other = F.score({...picks(), picks: picks().picks.map(p => p.element < 4 ? {...p, element: p.element + 90} : p)}, all);
   assert.deepEqual(F.cheer(F.score(picks(), all), [other], all).help.map(x => [x.id, x.what]), [[1, "clean sheet"], [2, "goal"], [3, "clean sheet"]].sort((a, b) => (b[1] === "goal") - (a[1] === "goal")));
 });
+test("defensive points: progress, close to the limit, and nobody who has been taken off", () => {
+  const on = {...fixture(1, "on"), minutes: 80}, at = (n, mins = 80, more = {}) => F.score(picks(), squad({2: el(2, 1, mins, 2, more, {defensive_contribution: n, starts: 1}), 6: el(6, 1, 80, 2, {}, {defensive_contribution: 8, starts: 1})}, [on]));
+  const said = s => F.events(s).filter(e => e.id === 2).map(e => [e.kind, e.actions, e.left]), row = at(7).rows[1];
+  assert.deepEqual(F.defcon(row, row.matches[0], 2), {n: 7, need: 10}); assert.equal(F.defcon(row, row.matches[0], 1), null);
+  assert.deepEqual(said(at(6)), []); assert.deepEqual(said(at(7)), [["close", 7, 3]]); assert.deepEqual(said(at(9, 60)), []);
+  assert.deepEqual(said(at(10, 80, {defensive_contribution: [10, 2]})), [["defcon", 10, undefined]]);
+  assert.deepEqual(F.events(at(0)).filter(e => e.id === 6), []);      // a midfielder on 8 still needs 4
+});
 test("one defensive action short", () => {
   assert.deepEqual(F.events(F.score(picks(), squad({2: el(2, 1, 90, 2, {}, {defensive_contribution: 9})}))).map(x => x.kind).filter(k => k === "near"), ["near"]);
 });

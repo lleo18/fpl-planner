@@ -74,7 +74,7 @@ window.FPLLiveView = app => {
       e.text = lines[i].replace(/\{(\w+)\}/g, (_, k) => full[k] ?? "");
     }
   }
-  const TONE = {good: ["goal", "brace", "hattrick", "goal4", "assist", "assist2", "haul", "clean", "saves", "pensave", "defcon", "bonus", "bonusmaybe", "subin"], bad: ["penmiss", "owngoal", "red", "yellow", "conceded", "capblank"], bench: ["benchpain", "benchluck"]};
+  const TONE = {good: ["goal", "brace", "hattrick", "goal4", "assist", "assist2", "haul", "clean", "saves", "pensave", "defcon", "close", "bonus", "bonusmaybe", "subin"], bad: ["penmiss", "owngoal", "red", "yellow", "conceded", "capblank"], bench: ["benchpain", "benchluck"]};
   const tone = k => Object.keys(TONE).find(t => TONE[t].includes(k)) || "dry";
   const match = f => `${clubs[f.team_h]} ${f.started ? `${f.team_h_score}–${f.team_a_score}` : "–"} ${clubs[f.team_a]}`;
   /* Scores are in the row of matches at the top. Beside an event one would read as the score when it happened, which FPL doesn't tell. */
@@ -158,8 +158,9 @@ window.FPLLiveView = app => {
   }
   function detail(id) {
     const p = V.me.rows.find(p => p.id === id); if (!p) return;
-    const LABEL = {minutes: "Minutes", goals_scored: "Goals", assists: "Assists", clean_sheets: "Clean sheet", goals_conceded: "Goals conceded", own_goals: "Own goals", penalties_saved: "Penalties saved", penalties_missed: "Penalties missed", yellow_cards: "Yellow cards", red_cards: "Red cards", saves: "Saves", bonus: "Bonus", defensive_contribution: "Defensive actions"};
-    const rows = p.matches.map(m => `<h3>${match(m.f)}, ${clock(m.f)}</h3><table><thead><tr><th>What</th><th>How many</th><th>Points</th></tr></thead><tbody>${Object.entries(m.stats).map(([k, s]) => `<tr><td>${k === "bonus" && m.maybe ? "Expected bonus" : LABEL[k] || esc(k.replaceAll("_", " "))}</td><td>${s.value}</td><td>${s.points}</td></tr>`).join("")}${m.bonus ? `<tr><td>Expected bonus</td><td>–</td><td>${m.bonus}</td></tr>` : ""}</tbody></table>`).join("");
+    const LABEL = {minutes: "Minutes", goals_scored: "Goals", assists: "Assists", clean_sheets: "Clean sheet", goals_conceded: "Goals conceded", own_goals: "Own goals", penalties_saved: "Penalties saved", penalties_missed: "Penalties missed", yellow_cards: "Yellow cards", red_cards: "Red cards", saves: "Saves", bonus: "Bonus"};
+    const defcon = m => { const d = FPLLive.defcon(p, m, p.type), got = m.stats.defensive_contribution?.points || 0; return d ? `<tr><td>Defcon${got ? "" : `, 2 points at ${d.need}`}</td><td>${d.n}/${d.need}</td><td>${got}</td></tr>` : ""; };
+    const rows = p.matches.map(m => `<h3>${match(m.f)}, ${clock(m.f)}</h3><table><thead><tr><th>What</th><th>How many</th><th>Points</th></tr></thead><tbody>${Object.entries(m.stats).filter(([k]) => k !== "defensive_contribution").map(([k, s]) => `<tr><td>${k === "bonus" && m.maybe ? "Expected bonus" : LABEL[k] || esc(k.replaceAll("_", " "))}</td><td>${s.value}</td><td>${s.points}</td></tr>`).join("")}${defcon(m)}${m.bonus ? `<tr><td>Expected bonus</td><td>–</td><td>${m.bonus}</td></tr>` : ""}</tbody></table>`).join("");
     const s = p.stats, xg = +s.expected_goals || 0, xa = +s.expected_assists || 0;
     app.dialog(`<div class="det"><button class="x" data-act="close">Close</button><h2>${name(id)}</h2><p class="muted">${p.points} points${p.mult > 1 ? `, ×${p.mult} with the armband: ${p.points * p.mult}` : !p.mult ? ", not counted for your team" : ""}${V.x?.[id] != null ? `. Predicted ${f1(V.x[id])}` : ""}</p>${rows || "<p>No match this gameweek.</p>"}<p class="muted small" style="margin-top:12px">Chances worth ${xg.toFixed(2)} goals and ${xa.toFixed(2)} assists. Bonus score ${s.bps ?? 0}.</p></div>`);
   }

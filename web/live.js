@@ -16,6 +16,9 @@ const FPLLive = {
   /* FPL lists some things per match only once they give points. With one match the gameweek total is the same number. */
   count: (p, m, stat) => m.stats[stat]?.value || (p.matches.length === 1 && p.stats[stat]) || 0,
 
+  /* defensive actions so far and how many bring 2 points. Goalkeepers can't get them. type: 2 defender, 3 midfielder, 4 forward */
+  defcon(p, m, type) { const need = {2: 10, 3: 12, 4: 12}[type]; return need && m.mins ? {n: FPLLive.count(p, m, "defensive_contribution"), need} : null; },
+
   /* everything about each player this gameweek: points, expected bonus and whether there are minutes left */
   players({live, fixtures}) {
     const byId = new Map(fixtures.map(f => [f.id, f])), bonus = new Map(fixtures.map(f => [f.id, FPLLive.bonus(f)])), out = new Map();
@@ -116,6 +119,9 @@ const FPLLive = {
         if (pt("goals_conceded") < 0) add(m, "conceded", pt("goals_conceded"), {n: v("goals_conceded")});
         if (pt("saves") > 0) add(m, "saves", pt("saves"), {n: v("saves")});
         if (pt("defensive_contribution") > 0) add(m, "defcon", pt("defensive_contribution"), {actions: v("defensive_contribution")});
+        /* close to the limit while still on the pitch. Someone whose minutes stand still has been taken off. */
+        const def = FPLLive.defcon(p, m, type), short = def ? def.need - def.n : 99;
+        if (m.state === "on" && short > 0 && short <= 3 && p.stats.starts && m.f.minutes - m.mins < 4) add(m, "close", 0, {actions: def.n, left: short, need: def.need});
         /* xG is for the whole gameweek, so skip it when there are two matches */
         const xg = p.matches.length === 1 ? +p.stats.expected_goals || 0 : 0, missed = !goals && xg >= .6;
         if (missed) add(m, "chances", 0, {xg: xg.toFixed(1)});
@@ -125,8 +131,7 @@ const FPLLive = {
         const sure = !m.maybe, b = m.maybe || pt("bonus");
         if (b) add(m, sure ? "bonus" : "bonusmaybe", b, {n: b});
         if (m.mins < 60 && !v("red_cards")) add(m, p.stats.starts ? "early" : "cameo", pt("minutes"), {mins: m.mins});
-        const near = {2: 10, 3: 12, 4: 12}[type] - FPLLive.count(p, m, "defensive_contribution");
-        if (near === 1) add(m, "near", 0, {actions: FPLLive.count(p, m, "defensive_contribution")});
+        if (short === 1) add(m, "near", 0, {actions: def.n});
         if (type > 2 && m.mins >= 60 && !goals && !assists && !missed && !pt("defensive_contribution")) add(m, k > 1 ? "capblank" : "blank", 0);
       }
       if (counts && p.points >= 12) out.splice(before, 0, {key: `${p.id}-haul`, id: p.id, kind: "haul", points: p.points * k, raw: p.points, mult: p.mult, match: p.matches.at(-1).f, done: !p.left, total: true});
