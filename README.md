@@ -46,6 +46,16 @@ because FPL doesn't let other web pages read its data. Put its address in `web/c
 The transfer plan for these teams is solved in the browser with [HiGHS](https://highs.dev) (`web/vendor`, MIT licence),
 using the same rules as `fpl/optimise.py`.
 
+## Live
+The Live page shows your squad's points during matches, a live mini-league table and which players to cheer for, next to
+a Teksti-TV screen with comments on your players. It needs the relay. While matches are on it asks FPL once a minute.
+- `web/live.js`: expected bonus, automatic substitutions, captaincy and what counts as an event. Tests in `tests/live.test.js`.
+- `web/comments.js`: the comments. Add your own lines there. No AI is used.
+- `web/live-view.js`: the page.
+
+FPL reports goals, cards, saves and chances (xG), but not missed sitters or when something happened. So a comment can say that a
+player had chances worth 0.8 goals, and the minute is shown only if the page was open when it appeared.
+
 ## Expert tips
 The tips and team news are in `config/tips.json`. Each needs a player, a name, a date and a link, or it is left out.
 They are short summaries in our own words. Claude updates them a day
