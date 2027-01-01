@@ -66,6 +66,15 @@ player had chances worth 0.8 goals, and the minute is shown only if the page was
 The Season page compares your captains and line-ups with what the planner would have picked from the same squad, and shows what
 your transfers gained (`web/season.js`). It works for friends' teams too. Below it is the test of the model itself.
 
+## Newspaper and awards
+
+After each gameweek the Newspaper page makes a front page about a mini-league, and Awards sums up its season. Both are
+drawn in the browser as one picture to share. Names and squads stay in the browser and never come to this project.
+
+- `web/paper.js`: picks the stories and the awards. Tests in `tests/paper.test.js`.
+- `web/paper-lines.js`: the headlines and jokes. Add your own lines there. No AI is used.
+- `web/paper-view.js`: draws the pictures and the pages.
+
 ## Expert tips
 The tips and team news are in `config/tips.json`. Each needs a player, a name, a date and a link, or it is left out.
 They are short summaries in our own words. Claude updates them a day

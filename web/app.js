@@ -302,9 +302,11 @@ function compareChips() { const a = answer(); if (!a || solving) return; const f
   work({...problem(G.length), chips: [], compare: left, base: a.weeks.map(x => ({out: x.out, buy: x.buy}))}, r => { chipNote = ""; if (r.chips) store.teams[store.active].chips = {sig: from, ...r.chips}; }); }
 const pairs = x => { const spare = [...x.buy]; return x.out.map(o => `${nm(o)} → ${nm(spare.splice(Math.max(0, spare.findIndex(n => env.pos(n) === env.pos(o))), 1)[0])}`).join(", "); };
 /* the captain's shirt for the front page, with the predicted points as its number */
-function bigShirt(p, points) {
+function colours(p) {
   const [a, b, stripe] = KIT[p.t] || ["#888", "#555"], v = a.length === 4 ? a.replace(/\w/g, "$&$&") : a, [r, g, bl] = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)), pale = r * .3 + g * .59 + bl * .11 > 140, ink = pale ? "#14202b" : "#fff";
-  const disc = ["ARS", "BRE", "LIV", "NFO", "SUN"].includes(p.t) ? "#14202b" : ["AVL", "BOU", "HUL", "MUN"].includes(p.t) ? "#fff" : "#e2341d", body = "M196 74q104 62 208 0l44 21v525H152V95Z", edge = `fill="none" stroke="#14202b" stroke-opacity=".3" stroke-width="3"`, num = f1(points);
+  const disc = ["ARS", "BRE", "LIV", "NFO", "SUN"].includes(p.t) ? "#14202b" : ["AVL", "BOU", "HUL", "MUN"].includes(p.t) ? "#fff" : "#e2341d"; return {a, b, stripe, ink, disc}; }
+function bigShirt(p, points) {
+  const {a, b, stripe, ink, disc} = colours(p), body = "M196 74q104 62 208 0l44 21v525H152V95Z", edge = `fill="none" stroke="#14202b" stroke-opacity=".3" stroke-width="3"`, num = f1(points);
   return `<svg class="back" viewBox="0 0 600 560" preserveAspectRatio="xMidYMin slice" role="img" aria-label="${esc(p.n)}'s shirt with ${num}, the predicted points, on the back"><circle cx="300" cy="300" r="292" fill="${disc}"/><path d="M196 74 62 138 26 300l98 26 28-80V95zM404 74l134 64 36 162-98 26-28-80V95z" fill="${b}"/><path d="M196 74 62 138 26 300l98 26 28-80M404 74l134 64 36 162-98 26-28-80" ${edge}/>
    <path d="${body}" fill="${a}"/>${stripe ? `<path d="M164 90h20v470h-20zM416 90h20v470h-20z" fill="${stripe}"/>` : ""}<path d="M390 620 420 240 448 95v525zM152 620V240l22 380z" fill="#14202b" opacity=".16"/><path d="${body}" ${edge}/><path d="M196 74q104 62 208 0l-14-7q-90 46-180 0z" fill="#14202b"/>
    <g transform="rotate(15 86 275)"><rect x="33" y="258" width="102" height="33" fill="#ffc81f" stroke="#14202b" stroke-width="4"/><text x="84" y="285" text-anchor="middle" font-weight="900" font-size="28" fill="#14202b">C</text></g>
@@ -520,7 +522,7 @@ function setupView() {
 }
 /* five groups in the menu. The pages of the open group show in a second row. Live and mini-leagues need the relay. */
 const MENU = [["Home", [["week"]]], ["My team", [["team", "Pitch"], ["transfers", "Transfers"]]], ["Live", RELAY ? [["live"]] : []],
-  ["Players", [["players", "Predictions"], ["fixtures", "Fixtures"], ["tips", "Expert tips"]]], ["League", [...(RELAY ? [["league", "Mini-league"]] : []), ["accuracy", "Season"]]]].filter(m => m[1].length);
+  ["Players", [["players", "Predictions"], ["fixtures", "Fixtures"], ["tips", "Expert tips"]]], ["League", [...(RELAY ? [["league", "Mini-league"], ["paper", "Newspaper"], ["awards", "Awards"]] : []), ["accuracy", "Season"]]]].filter(m => m[1].length);
 function menu() {
   const v = view(), group = MENU.find(m => m[1].some(p => p[0] === v)), here = (on, kind) => on ? ` aria-current="${kind}"` : "";
   $("#nav").innerHTML = MENU.map(m => `<a href="#${m[1][0][0]}"${here(m === group, group?.[1].length > 1 ? "true" : "page")}>${m[0]}</a>`).join("");
@@ -558,7 +560,7 @@ async function loadLeague(text) {
   if (view() === "league") render();
 }
 async function myLeagues() { const me = entryOf(store.active); if (!RELAY || !me || asked[me]) return; asked[me] = 1;
-  try { const [w] = await ask([`entry/${me}/`]); if (bad(w)) { delete asked[me]; return; } mine[me] = w.leagues.classic.filter(l => l.rank_count <= MOST).sort((a, b) => (b.league_type === "x") - (a.league_type === "x") || a.rank_count - b.rank_count).map(l => [l.id, `${l.name} (${l.rank_count?.toLocaleString("en-GB") ?? "?"})`]); if (view() === "league") render(); if (view() === "live") { render(); Live.league(); } } catch { delete asked[me]; } }
+  try { const [w] = await ask([`entry/${me}/`]); if (bad(w)) { delete asked[me]; return; } mine[me] = w.leagues.classic.filter(l => l.rank_count <= MOST).sort((a, b) => (b.league_type === "x") - (a.league_type === "x") || a.rank_count - b.rank_count).map(l => [l.id, `${l.name} (${l.rank_count?.toLocaleString("en-GB") ?? "?"})`]); if (["league", "paper", "awards"].includes(view())) render(); if (view() === "live") { render(); Live.league(); } } catch { delete asked[me]; } }
 const CHIP = FPLPlan.CHIPS;
 function leagueView() {
   if (!T) return welcome();
@@ -619,15 +621,17 @@ function seasonView() {
 }
 
 /* ---------- live ---------- */
-const Live = FPLLiveView({esc, byE, ask, standings, most: MOST, shirt, down, clubs: D.clubs || {}, club: t => D.teams[t] || t, open: () => view() === "live", predicted: async gw => { const w = (await savedWeeks(gw))?.[gw]; return w?.predicted ? Object.fromEntries(Object.entries(w.players).map(([e, v]) => [e, v[0] || 0])) : null; }, render: () => render(), entry: () => store.active && entryOf(store.active), name: () => nameOf(store.active),
+const shared = {esc, byE, ask, standings, most: MOST, shirt, down, clubs: D.clubs || {}, club: t => D.teams[t] || t, open: () => view() === "live", predicted: async gw => { const w = (await savedWeeks(gw))?.[gw]; return w?.predicted ? Object.fromEntries(Object.entries(w.players).map(([e, v]) => [e, v[0] || 0])) : null; }, render: () => render(), entry: () => store.active && entryOf(store.active), name: () => nameOf(store.active),
   leagues() { myLeagues(); return mine[entryOf(store.active)]; },
   league() { const l = mine[entryOf(store.active)] || []; const last = store.teams[store.active].league; return l.some(x => x[0] === last) ? last : l[0]?.[0]; },      // the one chosen last, or your smallest
   setLeague(id) { store.teams[store.active].league = id; L = null; save(); },
-  dialog(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }});
+  dialog(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }};
+const Live = FPLLiveView(shared), Paper = FPLPaperView({...shared, colours, savedWeeks, gw: G[0] - 1, view: () => view()});
+const paperView = () => !T ? welcome() : Paper.view();
 const liveView = () => !T ? welcome() : Live.view();
 
 /* ---------- wiring ---------- */
-const views = {week: weekView, team: teamView, live: liveView, setup: setupView, league: leagueView, transfers: transfersView, players: playersView, tips: tipsView, fixtures: fixturesView, accuracy: accuracyView};
+const views = {week: weekView, team: teamView, live: liveView, setup: setupView, league: leagueView, transfers: transfersView, players: playersView, tips: tipsView, fixtures: fixturesView, accuracy: accuracyView, paper: paperView, awards: paperView};
 const view = () => views[location.hash.slice(1)] ? location.hash.slice(1) : T ? "week" : "team";
 function render() { header(); const v = view(), id = document.activeElement?.id; main.innerHTML = views[v]();
   if (id) document.getElementById(id)?.focus({preventScroll: true});
@@ -647,7 +651,7 @@ const acts = {
 const toast = t => { const h = document.createElement("p"); h.className = "hint"; h.setAttribute("role", "status"); h.textContent = t; $("#picks").prepend(h); };
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) { if (e.target === dlg) dlg.close(); return; } const d = b.dataset;
-  if (d.act === "close") return dlg.close(); if (d.act === "compare") return compare(); if (Live.click(d)) return;
+  if (d.act === "close") return dlg.close(); if (d.act === "compare") return compare(); if (Live.click(d) || Paper.click(d)) return;
   if (d.act === "byid") return fetchTeam($("#entry").value);
   if (d.drop) { build.ids = build.ids.filter(i => i !== +d.drop); return render(); }
   if (d.addp) { build.ids.push(+d.addp); build.q = ""; return render(); }
