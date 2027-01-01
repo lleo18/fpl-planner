@@ -21,8 +21,12 @@ def shortlist(players, points, gws, owned, per_pos=28):
 
 
 def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_moves=2,
-         bench=0.12, decay=0.92, keep_value=1.2, seconds=40):
-    """players: id -> pos, team, price. points: id -> {gw: expected points}."""
+         bench=0.12, decay=0.92, keep_value=1.2, seconds=40, wait=False, avoid=()):
+    """players: id -> pos, team, price. points: id -> {gw: expected points}.
+
+    wait: make no transfer in the first gameweek. avoid: players not to buy in the first gameweek.
+    The first row's "score" is the plan's total worth, for comparing plans.
+    """
     pool = shortlist(players, points, gws, squad)
     pr = pulp.LpProblem("transfers", pulp.LpMaximize)
     var = lambda name, cat="Binary": pulp.LpVariable.dicts(name, (pool, gws), 0, 1, cat)
@@ -53,7 +57,10 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
             pr += xi[p][g] <= own[p][g]
             pr += cap[p][g] <= xi[p][g]
         moves = pulp.lpSum(buy[p][g] for p in pool)
-        pr += moves <= max_moves
+        pr += moves <= (0 if wait and i == 0 else max_moves)
+        if i == 0:
+            pr += pulp.lpSum(buy[p][g] for p in avoid if p in pool) == 0
+        pr += moves <= saved[g] + hits[g]            # every transfer is free or a hit
         pr += pulp.lpSum(xi[p][g] for p in pool) == 11
         pr += pulp.lpSum(cap[p][g] for p in pool) == 1
         for pos, n in LIMIT.items():
@@ -66,7 +73,7 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
         before = cash[gws[i - 1]] if i else bank
         pr += cash[g] == before + pulp.lpSum(get[p] * out[p][g] - price[p] * buy[p][g] for p in pool)
         pr += saved[g + 1] <= saved[g] - moves + hits[g] + 1
-    pr.solve(pulp.PULP_CBC_CMD(msg=0, timeLimit=seconds, gapRel=0.002))
+    pr.solve(pulp.PULP_CBC_CMD(msg=0, timeLimit=seconds, gapRel=0.0005))
     if pulp.LpStatus[pr.status] != "Optimal":
         return None
 
@@ -81,4 +88,5 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
                           buy=[p for p in pool if on(buy[p][g])], captain=captain, xi=lineup,
                           hits=round(hits[g].value()), points=round(pts, 1),
                           bank=round(cash[g].value(), 1)))
+    weeks[0]["score"] = round(pulp.value(pr.objective), 2)
     return weeks

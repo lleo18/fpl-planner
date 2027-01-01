@@ -128,6 +128,18 @@ def test_chance_to_play():
     assert start[7] > 0.3 and (play >= start).all()                                             # back from the ban
 
 
+def test_every_transfer_is_free_or_a_hit():
+    pos = ["GKP"] * 6 + ["DEF"] * 12 + ["MID"] * 12 + ["FWD"] * 9
+    players = {i: dict(pos=p, team=i % 20, price=5.0) for i, p in enumerate(pos)}
+    squad = [0, 1, 6, 7, 8, 9, 10, 18, 19, 20, 21, 22, 30, 31, 32]
+    points = {i: {g: 1 if i in squad else 4 for g in (1, 2)} for i in players}
+    a, b = optimise.plan(players, points, [1, 2], squad, {}, 0, 1)
+    assert a["hits"] == max(0, len(a["buy"]) - 1)
+    assert b["hits"] == max(0, len(b["buy"]) - 1)        # one new free transfer, nothing borrowed
+    still = optimise.plan(players, points, [1, 2], squad, {}, 0, 1, wait=True)
+    assert still[0]["buy"] == [] and still[0]["score"] < a["score"]
+
+
 def test_price_forecast():
     element = lambda code, calibrating, *ahead: dict(
         code=code, price_change_calibrating=calibrating, price_change_percent="12.5", price_change_locked_until=None,
