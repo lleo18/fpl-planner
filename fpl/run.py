@@ -73,7 +73,7 @@ def main():
     points = {p: row.to_dict() for p, row in points.iterrows()}
     info = {r.player: dict(pos=r.pos, team=r.team, price=r.price)
             for r in pool.itertuples() if r.player in points}
-    moves = None
+    moves, rivals = None, {}
     if team:
         squad = [p["player"] for p in team["squad"]]
         triple = next_gw if team.get("chip") == "triple captain" and team["gw"] == next_gw else None
@@ -83,6 +83,17 @@ def main():
             triple_gw=triple)
         stay = optimise.plan(info, points, gws[:5], squad, {}, team["bank"],
                              team["free_transfers"], triple_gw=triple, max_moves=0)
+        if moves and moves[0]["buy"]:        # how close is the call? saving the transfer, and the best other idea
+            again = lambda **kw: optimise.plan(
+                info, points, gws[:5], squad, {p["player"]: p["sell"] for p in team["squad"]},
+                team["bank"], team["free_transfers"], triple_gw=triple, **kw)
+            gap = lambda a, b: dict(behind=round(a[0]["score"] - b[0]["score"], 1), out=b[0]["out"], buy=b[0]["buy"])
+            wait, other = again(wait=True), again(avoid=moves[0]["buy"])
+            if wait and gap(moves, wait)["behind"] < S.WORTH_IT:      # too little to spend a transfer on
+                rivals["skipped"] = dict(gain=max(0, gap(moves, wait)["behind"]), out=moves[0]["out"], buy=moves[0]["buy"])
+                moves = wait
+            else:
+                rivals = {name: gap(moves, x) for name, x in (("wait", wait), ("other", other)) if x}
         for week, same in zip(moves or [], stay or []):
             week["stay"] = same["points"]
 
@@ -97,7 +108,7 @@ def main():
     record = model.opponent_record(matches)
     record = record[record.player.isin(pool.player)]
     write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, test, fix, strength)
-    write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert)
+    write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals)
     print(f"\nDone. Next deadline: gameweek {next_gw}, {deadlines[next_gw]:%d %b %H:%M} UTC")
 
 
@@ -133,7 +144,7 @@ def write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, te
          "fact_model_test")
 
 
-def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert):
+def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals):
     start = {e["code"]: (e["now_cost"] - e["cost_change_start"]) / 10 for e in live["elements"]} if live else {}
     code = teams.short_name.to_dict()
     r1, r2 = (lambda x: round(float(x), 1)), (lambda x: round(float(x), 2))
@@ -169,7 +180,7 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
         clubs={int(r.id): r.short_name for r in teams.itertuples()},      # FPL's club number -> short name
         fixtures=fx,
         strength={code[t]: [r2(strength["attack"][t]), r2(strength["defence"][t])] for t in fx_teams},
-        players=players, team=team, entry=S.ENTRY_ID, owner=S.OWNER, plan=moves, expert=expert, test=json.loads(scores.to_json(orient="index")))
+        players=players, team=team, entry=S.ENTRY_ID, owner=S.OWNER, plan=moves, rivals=rivals, expert=expert, test=json.loads(scores.to_json(orient="index")))
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=int)
     S.WEB.mkdir(exist_ok=True)
     (S.WEB / "data.js").write_text("window.FPL = " + text + ";\n", encoding="utf-8")

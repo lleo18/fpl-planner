@@ -62,7 +62,7 @@ def from_api(last_gw, elements):
                           captain=p["is_captain"], vice=p["is_vice_captain"]))
     return dict(gw=last_gw + 1, bank=picks["entry_history"]["bank"] / 10, chip=None,
                 free_transfers=free_transfers(history["current"], history["chips"], last_gw + 1),
-                source="FPL", squad=squad)
+                source="FPL", squad=squad, played=[[c["name"], c["event"]] for c in history["chips"]])
 
 
 def read(path):
