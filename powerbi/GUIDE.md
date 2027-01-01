@@ -12,10 +12,10 @@ Install **Power BI Desktop** from the Microsoft Store (free). You can skip signi
 3. Check the `Folder` line. It must point to your own `data\powerbi` folder and end with `\`. Click **Done**.
 4. On the left, rename the query to `load_table`.
 5. It now shows a box called `name`. Type `dim_player` and click **Invoke**. A table appears. Rename that query to `dim_player`.
-6. Do the same for `dim_gameweek`, `dim_team`, `fact_prediction`, `fact_match`, `fact_vs_opponent` and `fact_model_test`.
+6. Do the same for `dim_gameweek`, `dim_team`, `fact_prediction`, `fact_match`, `fact_vs_opponent`, `fact_model_test`, `fact_my_pick` and `fact_my_gameweek`.
 7. **Home > Close & Apply**.
 
-*What you learned:* Power Query is where data is cleaned. A function saves you from doing the same steps seven times.
+*What you learned:* Power Query is where data is cleaned. A function saves you from doing the same steps nine times.
 
 ## 3. Connect the tables
 Open **Model view** (left edge). Power BI may draw some lines itself; delete any that are not in this list, then drag to make these:
@@ -29,6 +29,9 @@ Open **Model view** (left edge). Power BI may draw some lines itself; delete any
 | dim_gameweek[gw] | fact_prediction[gw] |
 | dim_gameweek[gw] | fact_match[gw] |
 | dim_gameweek[gw] | fact_model_test[gw] |
+| dim_player[player] | fact_my_pick[player] |
+| dim_gameweek[gw] | fact_my_pick[gw] |
+| dim_gameweek[gw] | fact_my_gameweek[gw] |
 | dim_team[team] | dim_player[team] |
 
 *What you learned:* this is a **star schema**. `dim_` tables describe things, `fact_` tables hold numbers. Employers ask about this one.
@@ -48,7 +51,19 @@ Right-click `fact_prediction` > **New measure**, and paste one formula at a time
 
 Set the page filter `dim_player[in_my_team]` to 1 on a copy of the page, and you have your own squad.
 
-## 6. Refresh
+## 6. Build a season review page
+Add a new page. Right-click `fact_my_pick` > **New measure** for the last four formulas in `measures.dax`.
+
+1. **Cards:** `My points`, `My predicted points` and `Against prediction`.
+2. **Line and clustered column chart:** X `dim_gameweek[gw]`, columns `My points`, line `My predicted points`.
+3. **Bar chart:** `dim_player[label]` by `Against prediction`. This shows who carried you and who let you down.
+4. **Line chart:** X `dim_gameweek[gw]`, Y `fact_my_gameweek[overall_rank]` (Average). In **Y axis > Range**, turn on **Invert range**, because rank 1 is best.
+
+Filter on `fact_my_gameweek[predictions]` to see only predictions that were saved before the deadline.
+
+*What you learned:* comparing a plan with what happened is called **variance analysis**, and most business reports are built on it.
+
+## 7. Refresh
 Run `run.bat`, then click **Refresh** in Power BI.
 
 ## Good to know

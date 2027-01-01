@@ -64,6 +64,31 @@ const FPLLive = {
     return {help: out.filter(x => x.net > 0).sort((a, b) => b.net - a.net), hurt: out.filter(x => x.net < 0).sort((a, b) => a.net - b.net)};
   },
 
+  /* Points against the prediction made before the deadline. x: {player: predicted points}. The bet is the eleven you picked, so a
+     substitute's points are a bonus on top. Players whose matches aren't over don't count in "got" and "want" yet. */
+  forecast(me, x) {
+    const k = me.chip === "3xc" ? 3 : 2, rows = me.rows.map(p => { const bet = p.slot <= 11 || me.chip === "bboost" ? p.cap ? k : 1 : 0;
+      return {id: p.id, want: (x[p.id] || 0) * bet, got: p.points * p.mult, done: !p.left, counted: bet || p.mult}; }).filter(r => r.counted);
+    const sum = (l, f) => l.reduce((a, r) => a + r[f], 0), over = rows.filter(r => r.done);
+    return {total: sum(rows, "want") - me.cost, got: sum(over, "got"), want: sum(over, "want"), over: over.length, size: rows.length,
+      rows: over.map(r => ({...r, diff: r.got - r.want})).sort((a, b) => b.diff - a.diff)};
+  },
+
+  /* The decisions of the gameweek, judged by what happened. moves: this gameweek's transfers from FPL. */
+  recap(me, all, moves) {
+    const on = me.rows.filter(p => p.mult), best = [...on].sort((a, b) => b.points * b.mult - a.points * a.mult)[0];
+    const arm = me.rows.find(p => p.id === me.armband), star = me.rows.filter(p => p.slot <= 11).sort((a, b) => b.points - a.points)[0];
+    const captain = arm && {id: arm.id, points: arm.points * arm.mult, star: star.id, lost: Math.max(0, star.points - arm.points) * Math.max(0, arm.mult - 1)};
+    const least = {1: 1, 2: 3, 3: 2, 4: 1}, n = t => on.filter(p => p.type === t).length; let bench = null;
+    for (const b of me.rows.filter(p => !p.mult)) for (const s of on) {
+      const legal = b.type === s.type || (b.type !== 1 && s.type !== 1 && n(s.type) > least[s.type]), lost = b.points - s.points;
+      if (legal && lost > (bench?.lost || 0)) bench = {id: b.id, over: s.id, lost}; }
+    const inn = new Set(), out = new Set();          // a player bought and sold again in the same week cancels out
+    for (const t of [...moves].sort((a, b) => a.time < b.time ? -1 : 1)) { if (inn.has(t.element_out)) inn.delete(t.element_out); else out.add(t.element_out); if (out.has(t.element_in)) out.delete(t.element_in); else inn.add(t.element_in); }
+    const got = s => [...s].reduce((a, id) => a + (all.get(id)?.points || 0), 0);
+    return {best, captain, bench, transfers: inn.size ? {in: [...inn], out: [...out], got: got(inn), lost: got(out), cost: me.cost, net: got(inn) - got(out) - me.cost} : null, done: me.rows.every(p => !p.left)};
+  },
+
   /* What has happened to your players, one row per thing worth a comment. Only facts FPL reports.
      Each: {key, id, kind, points (for your team), match, done, ...numbers for the text} */
   events(me) {
