@@ -31,7 +31,7 @@ const stampOf = t => t.gw + t.squad.map(p => p.player).join();
 const store = load(); store.teams ??= {};
 if (store.stamp !== undefined) { store.teams.site = {draft: store.draft, stamp: store.stamp}; store.active = "site"; delete store.draft; delete store.stamp; }
 const save = () => { try { store.ui = ui; if (T) Object.assign(store.teams[store.active], {draft, stamp}); localStorage[KEY] = JSON.stringify(store); } catch {} };
-let T = null, stamp = "", draft = null, orig = [], sell = new Map();
+let T = null, stamp = "", draft = null, orig = [], sell = new Map(), paid = new Map();
 const fresh = () => ({w: FPLPlan.key(T.chip) && T.gw === G[0] ? {[G[0]]: {moves: [], chip: FPLPlan.key(T.chip)}} : {}});
 const G = D.gws;
 const ui = Object.assign({from: G[0], weeks: 5, pos: "ALL", q: "", max: 16, sort: "pts", afford: false, lpos: "ALL", lq: "", lsort: "pts", lmax: 16, lown: 100, a: G[0], b: G[Math.min(3, G.length - 1)], hor: 3, moves: 1, own: 100, dmax: 20, keep: [], cmp: [], fx: "xg", tmine: false}, store.ui);
@@ -51,7 +51,8 @@ function use(k) {
   const live = base(k); if (!live) { T = draft = null; store.active = null; return; }
   T = t.fix && t.fixOf === stampOf(live) ? t.fix : live; store.active = k; stamp = stampOf(T);
   for (const p of T.squad) if (!P.has(p.player)) P.set(p.player, unknown(p.player, p.pos, p.sell));
-  orig = T.squad.map(p => p.player); sell = new Map(T.squad.map(p => [p.player, p.sell]));
+  orig = T.squad.map(p => p.player); paid = new Map(T.squad.map(p => [p.player, p.paid]));
+  sell = new Map(T.squad.map(p => [p.player, p.paid != null && P.get(p.player).e ? FPLTeam.sellPrice(p.paid, P.get(p.player).c) : p.sell]));      // follows price changes since the squad was fetched
   draft = bring(t.draft, t.stamp === stamp); undo = []; lost = []; sel = null; swapping = false; L = null; solving?.terminate(); solving = null; solveNote = ""; sync(); save();
 }
 /* Your saved plan. When FPL shows a newer squad, the gameweeks still to come stay planned. */
@@ -110,7 +111,30 @@ const opts = (list, v) => list.map(([k, t]) => `<option value="${k}"${String(k) 
 const posBtns = (k) => `<div class="row" role="group" aria-label="Position">${["ALL", ...POS].map(x => `<button data-set="${k}" data-v="${x}" aria-pressed="${ui[k] === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>`;
 const prices = [4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 12, 14].map(x => [x, "Up to £" + f1(x) + "m"]).concat([[16, "Any price"]]);
 const owns = [[100, "Any ownership"], [20, "Under 20% owned"], [10, "Under 10% owned"], [5, "Under 5% owned"]];
-const diff = p => (p.o < ui.dmax ? `<span class="diff">differential</span> ` : "") + (p.luck >= 1.5 ? `<span class="diff">unlucky lately</span>` : p.luck <= -1.5 ? `<span class="diff">hot finishing</span>` : "");
+const diff = p => trend(p) + (p.o < ui.dmax ? `<span class="diff">differential</span> ` : "") + (p.luck >= 1.5 ? `<span class="diff">unlucky lately</span>` : p.luck <= -1.5 ? `<span class="diff">hot finishing</span>` : "");
+
+/* ---------- price changes ---------- */
+const price = p => FPLPrices.forecast(p, D.prices), night = d => d.toLocaleString("en-GB", {weekday: "short", hour: "2-digit", minute: "2-digit"});
+const trend = p => { const f = price(p); return f ? `<span class="${f.dir > 0 ? "up" : "down"}">${f.at ? `${f.dir > 0 ? "▲ rise" : "▼ fall"} ${night(f.at)}` : `close to a ${f.dir > 0 ? "rise" : "fall"}`}</span> ` : ""; };
+const sellMove = (p, dir) => FPLPrices.sellChange(p.c, worth(p), paid.get(p.id), dir, FPLTeam.sellPrice);
+/* a warning when waiting would make this transfer too expensive. left: money in the bank after it. later: it is planned for a later gameweek */
+function lateLine(out, inn, left, later) {
+  const moves = [...out.map(p => [p, 1]), ...inn.map(p => [p, -1])].map(([p, k]) => { const f = price(p); return {p, f, by: f ? k * (orig.includes(p.id) ? sellMove(p, f.dir) ?? 0 : f.dir / 10) : 0}; }), s = FPLPrices.short(left, moves);
+  if (!s) return ""; const why = moves.filter(m => m.f?.at && m.by < 0 && m.f.at <= s.at).map(m => `${esc(m.p.n)} is expected to ${m.f.dir > 0 ? "rise" : "fall"}`).join(" and ");
+  return `<span class="late">⚠ ${later ? `By then you'd be` : `Do this before ${night(s.at)}. After that you'd be`} ${money(s.by)} short, because ${why}.</span>`;
+}
+/* the same for one planned gameweek */
+const warn = w => w.moves.length && w.bank > -.05 ? lateLine(w.moves.map(m => P.get(m[0])), w.moves.map(m => P.get(m[1])), w.bank, w.gw > G[0]) : "";
+/* your own players and the ones you may buy. On My team it shows only when there is something to say. */
+function priceBox(targets, always) {
+  const c = always ? first() : cur(), ins = G.flatMap(g => sims[g].moves.map(m => m[1])), row = (p, f, text) => `<li><b>${esc(p.n)}</b> ${f.at ? `is expected to ${f.dir > 0 ? "rise" : "fall"} ${night(f.at)}.` : `is close to a ${f.dir > 0 ? "rise" : "fall"}.`} <span class="muted">${text}</span></li>`;
+  const order = (a, b) => (a[1].at ? +a[1].at : 9e15) - (b[1].at ? +b[1].at : 9e15), list = ids => [...new Set(ids)].map(i => P.get(i)).filter(Boolean).map(p => [p, price(p)]).filter(x => x[1]).sort(order);
+  const own = list(orig).map(([p, f]) => { const s = sellMove(p, f.dir), t = f.dir > 0 ? "goes up" : "drops"; return row(p, f, s === null ? `Your selling price may change too.` : s ? `Your selling price ${f.at ? t : `then ${t}`} by £0.1m.` : "Your selling price stays the same."); });
+  const buy = list([...ins, ...targets].filter(i => !orig.includes(i))).slice(0, 8).map(([p, f]) => row(p, f, f.dir > 0 ? `Costs ${money(p.c)} now.` : "Waiting could save £0.1m.")), late = warn(c);
+  if (!always && !own.length && !buy.length) return "";
+  const paused = !D.prices || D.prices.paused;
+  return `<div class="prices"><h3>Price changes</h3>${paused ? `<p class="muted small">FPL has no price forecast right now. It pauses while FPL recalibrates, and warnings return here when it is back.</p>` : `${own.length ? `<ul>${own.join("")}</ul>` : always ? `<p>None of your players is close to a change.</p>` : ""}${buy.length ? `<h3 style="margin-top:12px">${always ? "Players you might buy" : "Players you are trying"}</h3><ul>${buy.join("")}</ul>` : ""}${late ? `<p style="margin-top:8px">${late}</p>` : ""}<p class="muted small" style="margin-top:8px">From FPL's own forecast for the next three nights, as of ${fmt(new Date(D.updated))}. It can still change.</p>`}</div>`;
+}
 
 /* ---------- my team ---------- */
 function card(i, k, gws) { const p = P.get(i), hurt = p.s !== "a", c = cur();
@@ -144,6 +168,7 @@ function teamView() {
    ${c.bank < -.05 ? `<p class="hint" role="status"><span>GW${c.gw} is ${money(-c.bank)} over budget. Sell someone dearer or buy someone cheaper.</span></p>` : ""}${clubs ? "" : `<p class="hint" role="status"><span>GW${c.gw} has more than three players from one club.</span></p>`}
    ${swapping ? `<p class="hint"><span>Pick who swaps with ${esc(s.n)}</span><button data-act="cancel">Cancel</button></p>` : s ? `<p class="hint"><span>Replacing ${esc(s.n)} in GW${c.gw}: choose a player from the list</span><button data-act="cancel">Cancel</button></p>` : ""}
    ${late() ? lateBox() : ""}
+   ${priceBox([])}
    <div class="field-of-play">${POS.map(k => `<div class="line">${xi.filter(i => P.get(i).p === k).map(i => card(i, k, gws)).join("")}</div>`).join("")}</div>
    <div class="bench"><div class="small" style="padding-left:6px">Bench${c.chip === "bboost" ? ", counted with bench boost" : ""}</div><div class="line">${c.ids.slice(11).map(i => card(i, "", gws)).join("")}</div></div>
    <div class="row" style="margin-top:12px"><button data-act="best" ${best - total < 0.05 ? "disabled" : ""}>Pick best line-up${best - total >= 0.05 ? ` (+${f1(best - total)})` : ""}</button><button data-act="undo" ${undo.length ? "" : "disabled"}>Undo</button><button data-act="reset" ${planned() || Object.values(draft.w).some(w => w.line) ? "" : "disabled"}>Clear the whole plan</button>${c.gw === G[0] && c.moves.length && c.chip !== "freehit" && c.bank > -.05 ? `<button data-act="keepreal">I made these transfers</button>` : ""}<button data-act="edit">Edit squad, bank and transfers</button></div>
@@ -161,7 +186,7 @@ function picks() {
   const gws = span(), s = !swapping && sel && P.get(sel), q = plain(ui.q), key = sorter(ui.sort, gws), c = cur(), bank = c.bank;
   const pos = s ? s.p : ui.pos, room = s ? bank + c.worth(s.id) : bank + Math.max(...c.all.filter(i => pos === "ALL" || P.get(i).p === pos).map(c.worth));
   const list = D.players.filter(p => p.s !== "u" && (pos === "ALL" || p.p === pos) && p.c <= ui.max && p.key.includes(q) && !c.all.includes(p.id) && (!(ui.afford || s) || c.worth(p.id) <= room + 1e-6)).sort((a, b) => key(b) - key(a)).slice(0, 30);
-  return `<div class="pick small muted" style="border:0"><span>Player</span><span class="num small">£m</span><span style="text-align:center">GW${gws[0]}${gws.length > 1 ? "–" + gws.at(-1) : ""}</span><span style="text-align:right">Total</span></div>${gws.length < Math.min(ui.weeks, G.length) ? `<p class="small muted">Predictions end at GW${G.at(-1)}.</p>` : ""}` + (list.map(p => `<button class="pick" data-pick="${p.id}"><span><b>${p.s !== "a" ? "⚠ " : ""}${esc(p.n)}</b><small>${esc(p.t)} · ${p.p} · ${f1(p.o)}%</small></span><span class="num">${f1(p.c)}</span>${cells(p, gws)}<span class="num">${f1(sum(p, gws))}</span></button>`).join("") || `<p>No player fits these filters.</p>`);
+  return `<div class="pick small muted" style="border:0"><span>Player</span><span class="num small">£m</span><span style="text-align:center">GW${gws[0]}${gws.length > 1 ? "–" + gws.at(-1) : ""}</span><span style="text-align:right">Total</span></div>${gws.length < Math.min(ui.weeks, G.length) ? `<p class="small muted">Predictions end at GW${G.at(-1)}.</p>` : ""}` + (list.map(p => `<button class="pick" data-pick="${p.id}"><span><b>${p.s !== "a" ? "⚠ " : ""}${esc(p.n)}</b><small>${esc(p.t)} · ${p.p} · ${f1(p.o)}% ${trend(p)}</small></span><span class="num">${f1(p.c)}</span>${cells(p, gws)}<span class="num">${f1(sum(p, gws))}</span></button>`).join("") || `<p>No player fits these filters.</p>`);
 }
 
 /* ---------- transfers ---------- */
@@ -212,7 +237,7 @@ const KIND = [["sure", "No-brainers", "Better now, over 4 gameweeks and over 8, 
 const side = (l, inn) => l.map(p => `<b>${esc(p.n)}</b><small>${esc(p.t)} · ${f1(p.c)} · ${f1(p.o)}% ${inn ? diff(p) : ""}</small>`).join("");
 function kinds() {
   const g = groups(); moves = [...KIND.flatMap(k => g[k[0]]), ...moves];
-  return `<div class="filters" style="margin-top:0"><label class="field">Differential means<select id="dmax" data-ui="dmax">${opts([[5, "Under 5% owned"], [10, "Under 10% owned"], [20, "Under 20% owned"]], ui.dmax)}</select></label></div>` + KIND.map(([k, title, why, none, w, n]) => `<div class="kind"><h2>${title}</h2><p class="muted">${why}</p>${g[k].map(m => `<div class="move"><div class="swap"><div>${side(m.o)}</div><span aria-label="to">→</span><div>${side(m.n, 1)}</div></div><div class="gain">+${f1(m[w])}<small>over ${n} GWs</small></div><button data-move="${moves.indexOf(m)}">Try it</button><p class="muted small why">${pct(haul(m.n[0], G.slice(0, n)))} chance of a 10+ score in ${n} GWs (${esc(m.o[0].n)} ${pct(haul(m.o[0], G.slice(0, n)))}). Blank risk per match ${pct(blank(m.n[0], G.slice(0, n)))}. ${money(m.left)} left.</p></div>`).join("") || `<p class="none">${none}</p>`}</div>`).join("");
+  return `<div class="filters" style="margin-top:0"><label class="field">Differential means<select id="dmax" data-ui="dmax">${opts([[5, "Under 5% owned"], [10, "Under 10% owned"], [20, "Under 20% owned"]], ui.dmax)}</select></label></div>` + KIND.map(([k, title, why, none, w, n]) => `<div class="kind"><h2>${title}</h2><p class="muted">${why}</p>${g[k].map(m => `<div class="move"><div class="swap"><div>${side(m.o)}</div><span aria-label="to">→</span><div>${side(m.n, 1)}</div></div><div class="gain">+${f1(m[w])}<small>over ${n} GWs</small></div><button data-move="${moves.indexOf(m)}">Try it</button><p class="muted small why">${pct(haul(m.n[0], G.slice(0, n)))} chance of a 10+ score in ${n} GWs (${esc(m.o[0].n)} ${pct(haul(m.o[0], G.slice(0, n)))}). Blank risk per match ${pct(blank(m.n[0], G.slice(0, n)))}. ${money(m.left)} left. ${lateLine(m.o, m.n, m.left)}</p></div>`).join("") || `<p class="none">${none}</p>`}</div>`).join("");
 }
 function transfersView() {
   if (!T) return teamView();
@@ -222,8 +247,8 @@ function transfersView() {
    <label class="field">Transfers<select id="moves" data-ui="moves">${opts([[1, "One"], [2, "Two at once"]], ui.moves)}</select></label>
    <label class="field">Bring in<select id="own" data-ui="own">${opts(owns, ui.own)}</select></label></div>
    ${r.hit ? `<p>These cost ${r.hit} points as a hit, already taken off the gain.</p>` : ""}
-   ${r.out.map((m, i) => `<div class="move"><div class="swap"><div>${side(m.o)}</div><span aria-label="to">→</span><div>${side(m.n, 1)}</div></div><div class="gain">+${f1(m.gain)}<small>${money(m.left)} left</small></div><button data-move="${moves.indexOf(m)}">Try it</button></div>`).join("") || `<p>No transfer improves your team with these settings.</p>`}
-   </section><section><h2>Good chances, few goals</h2><p class="muted">High-upside players whose last 8 matches had at least 1.5 more expected goals than goals. Tap one for details.</p>
+   ${r.out.map((m, i) => `<div class="move"><div class="swap"><div>${side(m.o)}</div><span aria-label="to">→</span><div>${side(m.n, 1)}</div></div><div class="gain">+${f1(m.gain)}<small>${money(m.left)} left</small></div><button data-move="${moves.indexOf(m)}">Try it</button>${(l => l && `<p class="small why">${l}</p>`)(lateLine(m.o, m.n, m.left))}</div>`).join("") || `<p>No transfer improves your team with these settings.</p>`}
+   </section><section>${priceBox(moves.flatMap(m => m.n.map(p => p.id)), true)}<h2>Good chances, few goals</h2><p class="muted">High-upside players whose last 8 matches had at least 1.5 more expected goals than goals. Tap one for details.</p>
    <table style="margin:8px 0 32px"><thead><tr><th>Player</th><th>Goals / xG</th><th>4 GWs</th><th>10+ chance</th></tr></thead><tbody>${D.players.filter(p => p.luck >= 1.5 && p.s === "a").sort((a, b) => haul(b, G.slice(0, 4)) - haul(a, G.slice(0, 4))).slice(0, 6).map(p => `<tr><td><button class="link" data-info="${p.id}">${esc(p.n)}<small>${esc(p.t)} · £${f1(p.c)}m · ${f1(p.o)}%${first().all.includes(p.id) ? " · yours" : ""}</small></button></td><td>${p.last.reduce((a, x) => a + x[5], 0)} / ${f1(p.last.reduce((a, x) => a + x[6], 0))}</td><td>${f1(sum(p, G.slice(0, 4)))}</td><td>${pct(haul(p, G.slice(0, 4)))}</td></tr>`).join("")}</tbody></table>
    ${keepBox()}</section></div>`;
 }
@@ -280,11 +305,12 @@ function weekView() {
    <p class="muted">The plan with the most predicted points over the next ${n} gameweeks, all counted together.</p>`) + `<div class="wrap two" style="padding-top:20px"><section>
    <h3>Transfers</h3>${w.moves.map(([o, i]) => `<div class="move"><div class="swap"><div>${side([P.get(o)])}</div><span aria-label="to">→</span><div>${side([P.get(i)], 1)}</div></div><div class="gain">${(x => (x < 0 ? "−" : "+") + f1(Math.abs(x)))(sum(P.get(i), gws) - sum(P.get(o), gws))}<small>this swap, ${n} GWs</small></div>${voices(i, "buy") || voices(o, "sell") ? `<p class="muted small why">${[[i, "buy", "buying"], [o, "sell", "selling"]].filter(([p, k]) => voices(p, k)).map(([p, k, t]) => `${voices(p, k)} expert ${voices(p, k) === 1 ? "source suggests" : "sources suggest"} ${t} ${nm(p)}`).join(". ")}.</p>` : ""}</div>`).join("") || `<p>${R.skipped ? `The best move is ${pairs(R.skipped)}, but it adds only ${R.skipped.gain < .1 ? "a fraction of a point" : `about ${f1(R.skipped.gain)} points`} over ${n} gameweeks. That is too little to use a transfer on.` : "Nothing beats keeping the transfer for later."} You would have ${Math.min(5, w.free + 1)} free next gameweek.</p>`}
    ${w.moves.length && !any ? `<p style="margin-top:8px">${R.wait || R.other ? `<b>${close < 1 ? "A close call." : close < 3 ? "A small edge." : "A clear choice."}</b> ${R.wait ? `Saving your transfers is about ${f1(Math.max(0, R.wait.behind))} points behind. ` : ""}${R.other ? `Without ${w.moves.length > 1 ? "these players" : "him"}, the best idea this week is ${R.other.buy.length ? pairs(R.other) : "saving the transfer"}, about ${f1(Math.max(0, R.other.behind))} behind.` : ""}` : solving ? "Checking how close the call is…" : ""}</p>` : ""}
+   ${warn(w) ? `<p class="small" style="margin-top:8px">${warn(w)}</p>` : ""}
    <div class="ask"><h3>Captain</h3><div class="caps">${caps.map((i, k) => `<span>${k ? nm(i) : `<strong>${nm(i)}</strong>`}<span class="muted small">${voices(i, "captain") ? `, backed by ${voices(i, "captain")} expert ${voices(i, "captain") === 1 ? "source" : "sources"}` : ""}</span></span><b>${f1(ptsOf(i, G[0]))}</b><span class="muted small">${pct(haul(P.get(i), [G[0]]))} for 10+</span>`).join("")}</div>${lead < .5 ? `<p class="muted small" style="margin-top:4px">${nm(caps[0])} and ${nm(caps[1])} are close enough to choose by feel.</p>` : ""}</div>
    <div class="ask"><h3>Bench</h3><p>${w.ids.slice(11).map(i => `${nm(i)} ${f1(ptsOf(i, G[0]))}`).join(", ")}</p></div>
    ${doubt.length ? `<div class="ask"><h3>Check before the deadline</h3><ul class="brief">${doubt.map(i => `<li><b>${nm(i)}:</b> ${esc(P.get(i).news || "may not play")}</li>`).join("")}</ul></div>` : ""}
    <div class="row" style="margin-top:28px"><button class="go" data-act="usePlan">Put this plan on the pitch</button></div>${mine !== false ? `<p class="small" style="margin-top:10px">Your own plan on the pitch: ${f1(mine)} points over these ${n} gameweeks. This one: ${f1(best)}. Using it replaces yours, and Undo brings yours back.</p>` : ""}</section>
-  <section><h2>The weeks after</h2><p class="muted">A rough guide, worked out again as news comes in.</p>${gws.slice(1).map(g => S[g]).map(x => `<div class="week"><h3>GW${x.gw}: ${f1(score(x))} points${x.chip ? `, ${FPLPlan.CHIPS[x.chip].toLowerCase()}` : ""}</h3><p>${x.moves.length > 5 ? `${x.moves.length} transfers` : x.moves.length ? x.moves.map(m => `${nm(m[0])} → <b>${nm(m[1])}</b>`).join("<br>") : "Save the transfer"}</p><p class="muted small">Captain ${nm(x.cap)}, ${money(x.bank)} in the bank${x.hits ? `, −${4 * x.hits} hit` : ""}</p></div>`).join("")}
+  <section><h2>The weeks after</h2><p class="muted">A rough guide, worked out again as news comes in.</p>${gws.slice(1).map(g => S[g]).map(x => `<div class="week"><h3>GW${x.gw}: ${f1(score(x))} points${x.chip ? `, ${FPLPlan.CHIPS[x.chip].toLowerCase()}` : ""}</h3><p>${x.moves.length > 5 ? `${x.moves.length} transfers` : x.moves.length ? x.moves.map(m => `${nm(m[0])} → <b>${nm(m[1])}</b>`).join("<br>") : "Save the transfer"}</p><p class="muted small">Captain ${nm(x.cap)}, ${money(x.bank)} in the bank${x.hits ? `, −${4 * x.hits} hit` : ""}</p>${warn(x) ? `<p class="small">${warn(x)}</p>` : ""}</div>`).join("")}
    ${chipsPanel(S, gws)}<div style="margin-top:32px">${keepBox()}</div>${solveNote ? `<p class="small" role="status" style="margin-top:8px">${solveNote}</p>` : ""}</section></div>`;
 }
 /* what each chip would add, and when it adds most. Wildcard and free hit need the solver, so they wait for a tap. */
@@ -379,7 +405,7 @@ function fixturesView() {
 }
 function accuracyView() {
   const t = Object.entries(D.test), m = t[0][1], top = Math.max(...t.map(x => x[1].top20));
-  return `<div class="wrap" style="padding-top:24px"><h2>The model's top 20 picks averaged ${f1(m.top20)} points a week</h2><p class="muted" style="max-width:68ch;margin:6px 0 20px">Tested on this season's finished gameweeks from GW4 on. Each week the model saw only what was known before the deadline.</p>
+  return `<div class="wrap season" style="padding-top:24px">${seasonView()}<h2 style="margin-top:44px">The model's top 20 picks averaged ${f1(m.top20)} points a week</h2><p class="muted" style="max-width:68ch;margin:6px 0 20px">Tested on this season's finished gameweeks from GW4 on. Each week the model saw only what was known before the deadline.</p>
   <div class="bars" style="max-width:760px">${t.map(([n, x]) => `<span>${esc(n[0].toUpperCase() + n.slice(1))}</span><span class="bk"><i style="width:${x.top20 / top * 100}%"></i></span><span>${f1(x.top20)}</span>`).join("")}</div>
   <h3 style="margin-top:32px">All measures</h3><div class="scroll"><table style="max-width:760px"><thead><tr><th>Method</th><th>Top 20 average</th><th>Average miss</th><th>Ranking quality</th></tr></thead><tbody>${t.map(([n, x]) => `<tr><td style="font:500 16px Barlow,sans-serif">${esc(n[0].toUpperCase() + n.slice(1))}</td><td>${x.top20.toFixed(2)}</td><td>${x.mae.toFixed(2)} points</td><td>${x.rank.toFixed(2)}</td></tr>`).join("")}</tbody></table></div>
   <p class="muted" style="max-width:68ch;margin-top:16px">Ranking quality is 1 for a perfect order and 0 for guessing. Single matches are mostly luck, so even good models stay low: trust totals over several weeks more than one number, and check line-up news before the deadline.</p>
@@ -510,8 +536,41 @@ function rival(entry) {
   if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
 }
 
+/* ---------- saved predictions ---------- */
+/* {gameweek: {saved, predicted, players: {FPL number: [predicted, points, minutes]}}}, see fpl/saved.py */
+let past = null;
+async function savedWeeks(need) { if (!past?.[need]) try { const r = await fetch("saved.json", {cache: "no-cache"}); if (r.ok) past = await r.json(); } catch {} return past; }
+
+/* ---------- your season ---------- */
+let S = null;            // {entry, busy, error, r: FPLSeason.review()}
+async function loadSeason(entry) {
+  const job = S = {entry, busy: true};
+  try {
+    const weeks = await savedWeeks(G[0] - 1), gws = Object.keys(weeks || {}).map(Number); if (!gws.length) throw 0;
+    const [moves, ...got] = await ask([`entry/${entry}/transfers/`, ...gws.map(g => `entry/${entry}/event/${g}/picks/`)]); if (bad(moves) || got.every(bad)) throw 0;
+    job.r = FPLSeason.review(weeks, Object.fromEntries(gws.map((g, i) => [g, got[i]]).filter(x => !bad(x[1]))), moves);
+  } catch { job.error = down; }
+  job.busy = false; if (S === job && view() === "accuracy") render();
+}
+const signed = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x), good = x => `<span class="${x > 0 ? "up" : x < 0 ? "dn" : "muted"}">${x ? signed(x) : "0"}</span>`;
+function seasonView() {
+  const entry = store.active && entryOf(store.active), wrap = x => `<section><h2>Your season</h2>${x}</section>`;
+  if (!RELAY || !entry) return wrap(`<p class="muted">Add your team with its FPL ID to compare your choices with the planner's.</p>`);
+  if (S?.entry !== entry) setTimeout(() => S?.entry !== entry && loadSeason(entry));
+  if (S?.entry !== entry || S.busy) return wrap(`<p role="status">Going through your gameweeks…</p>`);
+  if (S.error) return wrap(`<p class="hint">${esc(S.error)}</p>`);
+  const r = S.r, d = r.you - r.planner, n = e => esc(byE.get(e)?.n ?? "a former player"), list = l => l.length > 3 ? `${l.length} players` : l.map(n).join(", "), t = r.rows.filter(x => x.transfers && !["wildcard", "freehit"].includes(x.chip)).sort((a, b) => b.transfers.net - a.transfers.net);
+  if (!r.rated) return wrap(`<p class="muted">There is no finished gameweek to compare yet.</p>`);
+  const deal = x => `<b>${signed(x.transfers.net) || "0"}</b> in GW${x.gw}: ${list(x.transfers.in)} in, ${list(x.transfers.out)} out`;
+  return wrap(`<p style="font-size:19px;max-width:60ch;margin:4px 0 14px">${d ? `Your line-ups and captains gave you <b>${Math.abs(d)} points ${d > 0 ? "more" : "less"}</b> than the planner's picks from the same squads would have.` : "Your line-ups and captains gave you exactly as many points as the planner's picks would have."}</p>
+   <div class="bar"><div class="fig"><b>${r.you}</b>your points, ${r.rated} GWs</div><div class="fig"><b>${r.planner}</b>with the planner's picks</div><div class="fig"><b>${Math.round(r.predicted)}</b>predicted for your team</div><div class="fig"><b>${signed(r.captain) || "0"}</b>from your captains</div><div class="fig"><b>${signed(r.lineup) || "0"}</b>from your line-ups</div><div class="fig"><b>${signed(r.transfers) || "0"}</b>from transfers</div></div>
+   ${t.length ? `<p>Best transfers: ${deal(t[0])}.</p>${t.length > 1 ? `<p>Worst: ${deal(t.at(-1))}.</p>` : ""}` : ""}
+   <div class="scroll"><table style="margin-top:14px"><thead><tr><th>Gameweek</th><th>You</th><th class="hide-s">Planner</th><th>Captain</th><th>Line-up</th><th>Transfers</th></tr></thead><tbody>${[...r.rows].reverse().map(x => `<tr><td><b>GW${x.gw}</b>${x.chip ? ` <span class="diff">${CHIP[x.chip] || esc(x.chip)}</span>` : ""}</td><td>${x.points}</td>${x.planner == null ? `<td class="muted hide-s">–</td><td class="muted">–</td><td class="muted">–</td>` : `<td class="hide-s">${x.planner}</td><td>${good(x.captain)}<small>${n(x.cap)}${x.cap !== x.plannerCap ? `, not ${n(x.plannerCap)}` : ""}</small></td><td>${good(x.lineup)}</td>`}<td>${x.transfers ? `${good(x.transfers.net)}<small>${list(x.transfers.in)}</small>` : `<span class="muted">–</span>`}</td></tr>`).join("")}</tbody></table></div>
+   <p class="muted small" style="max-width:76ch;margin-top:12px">Captain and line-up: your points minus what the planner's choice from your squad would have scored, with the same chip and automatic substitutions. Transfers: what the new players scored minus the ones you sold, over ${FPLSeason.AHEAD} gameweeks or as many as have been played, hits taken off. A free hit counts one gameweek. ${r.rows.some(x => x.saved) ? "From GW20 on, predictions are the ones saved before the deadline. Earlier ones were worked out afterwards from what was known then." : "These predictions were worked out afterwards from what was known at each deadline. From GW20 on they are saved before it."}</p>`);
+}
+
 /* ---------- live ---------- */
-const Live = FPLLiveView({esc, byE, ask, standings, most: MOST, shirt, down, clubs: D.clubs || {}, club: t => D.teams[t] || t, open: () => view() === "live", render: () => render(), entry: () => store.active && entryOf(store.active), name: () => nameOf(store.active),
+const Live = FPLLiveView({esc, byE, ask, standings, most: MOST, shirt, down, clubs: D.clubs || {}, club: t => D.teams[t] || t, open: () => view() === "live", predicted: async gw => { const w = (await savedWeeks(gw))?.[gw]; return w?.predicted ? Object.fromEntries(Object.entries(w.players).map(([e, v]) => [e, v[0] || 0])) : null; }, render: () => render(), entry: () => store.active && entryOf(store.active), name: () => nameOf(store.active),
   leagues() { myLeagues(); return mine[entryOf(store.active)]; },
   league() { const l = mine[entryOf(store.active)] || []; const last = store.teams[store.active].league; return l.some(x => x[0] === last) ? last : l[0]?.[0]; },      // the one chosen last, or your smallest
   setLeague(id) { store.teams[store.active].league = id; L = null; save(); },
@@ -527,7 +586,7 @@ function render() { header(); const v = view(), id = document.activeElement?.id;
   if (v === "week") autoSolve(); }
 const acts = {
   site() { use("site"); }, solve: () => solve(), edit() { startBuild(true); location.hash = "setup"; }, add() { startBuild(false); location.hash = "setup"; },
-  keepreal() { const c = first(), any = FPLPlan.unlimited(c.chip); correct({...T, gw: G[0], chip: c.chip, bank: Math.max(0, c.bank), free_transfers: any ? c.free : Math.max(0, c.free - c.moves.length), source: "FPL, with your own changes", squad: squadOf(c, c.worth)}); },
+  keepreal() { const c = first(), any = FPLPlan.unlimited(c.chip); correct({...T, gw: G[0], chip: c.chip, bank: Math.max(0, c.bank), free_transfers: any ? c.free : Math.max(0, c.free - c.moves.length), source: "FPL, with your own changes", squad: squadOf(c, c.worth).map(x => ({...x, paid: orig.includes(x.player) ? paid.get(x.player) : P.get(x.player).c}))}); },
   usePlan, chipweeks: compareChips,
   refetch() { fetchTeam(entryOf(store.active)); }, savebuild: saveBuild, remove: removeTeam, loadleague() { loadLeague($("#lid").value); },
   cancel() { sel = null; swapping = false; },

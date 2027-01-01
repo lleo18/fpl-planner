@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from fpl import myteam, optimise
+from fpl import myteam, optimise, run
 from fpl.model import availability, poisson
 
 DAY = pd.Timedelta(days=1)
@@ -95,3 +95,17 @@ def test_every_transfer_is_free_or_a_hit():
     assert b["hits"] == max(0, len(b["buy"]) - 1)        # one new free transfer, nothing borrowed
     still = optimise.plan(players, points, [1, 2], squad, {}, 0, 1, wait=True)
     assert still[0]["buy"] == [] and still[0]["score"] < a["score"]
+
+
+def test_price_forecast():
+    element = lambda code, calibrating, *ahead: dict(
+        code=code, price_change_calibrating=calibrating, price_change_percent="12.5", price_change_locked_until=None,
+        price_change_projections=[dict(offset=i, projected_percent=str(x), likelihood=0) for i, x in enumerate(ahead)])
+    live = dict(elements=[element(1, False, 60, 90, 101.5), element(2, False, 0, 1, 2), element(3, True, 0, 0, 0)],
+                game_config=dict(settings=dict(price_change_deadlines=["a", "b", "c"])))
+    info, close = run.price_forecast(live)
+    assert info == dict(nights=["a", "b", "c"], paused=False)
+    assert close == {1: [12.5, [60, 90, 101.5], None]}
+    live["elements"] = live["elements"][2:]
+    assert run.price_forecast(live)[0]["paused"]                  # nobody has a forecast yet
+    assert run.price_forecast(None)[0]["paused"]                  # FPL isn't answering

@@ -28,7 +28,7 @@ const FPLTeam = {
     [...transfers].filter(t => t.event < next && !freehits.includes(t.event)).sort((a, b) => a.time < b.time ? -1 : 1).forEach(t => bought[t.element_in] = t.element_in_cost / 10);
     return {gw: next, bank: picks.entry_history.bank / 10, chip: null, free_transfers: FPLTeam.freeTransfers(history.current, history.chips, next), source: "FPL",
       played: history.chips.map(c => [c.name, c.event]),
-      squad: picks.picks.map(x => { const p = find(x.element, x.element_type); return {player: p.id, sell: FPLTeam.sellPrice(bought[x.element] ?? p.sp ?? p.c, p.c), captain: x.is_captain, vice: x.is_vice_captain}; })};
+      squad: picks.picks.map(x => { const p = find(x.element, x.element_type), paid = bought[x.element] ?? p.sp ?? p.c; return {player: p.id, paid, sell: FPLTeam.sellPrice(paid, p.c), captain: x.is_captain, vice: x.is_vice_captain}; })};
   },
 
   /* the same plan as fpl/optimise.py, written out for the HiGHS solver

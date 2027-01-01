@@ -62,6 +62,10 @@ a Text TV screen with comments on your players. It needs the relay. While matche
 FPL reports goals, cards, saves and chances (xG), but not missed sitters or when something happened. So a comment can say that a
 player had chances worth 0.8 goals, and the minute is shown only if the page was open when it appeared.
 
+## Season
+The Season page compares your captains and line-ups with what the planner would have picked from the same squad, and shows what
+your transfers gained (`web/season.js`). It works for friends' teams too. Below it is the test of the model itself.
+
 ## Expert tips
 The tips and team news are in `config/tips.json`. Each needs a player, a name, a date and a link, or it is left out.
 They are short summaries in our own words. Claude updates them a day
