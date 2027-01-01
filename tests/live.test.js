@@ -41,3 +41,10 @@ test("events carry your points, and every kind has comments", () => {
   const kinds = [...require("node:fs").readFileSync(__dirname + "/../web/live.js", "utf8").matchAll(/(?:add\(m, |kind: |\? |: )"([a-z0-9]{3,})"/g)].map(x => x[1]).filter(k => !["done", "later", "3xc", "goal", "out"].includes(k));
   for (const k of ["goal", ...kinds]) assert.ok(C[k]?.length, "no comments for " + k);
 });
+test("a goal against ends the clean sheet, even before it costs points", () => {
+  const all = squad({2: el(2, 1, 60, 2, {}, {goals_conceded: 1}), 3: el(3, 1, 60, 2)}, [fixture(1, "on")]), other = F.score({...picks(), picks: picks().picks.map(p => p.element < 4 ? {...p, element: p.element + 90} : p)}, all);
+  assert.deepEqual(F.cheer(F.score(picks(), all), [other], all).help.map(x => [x.id, x.what]), [[1, "clean sheet"], [2, "goal"], [3, "clean sheet"]].sort((a, b) => (b[1] === "goal") - (a[1] === "goal")));
+});
+test("one defensive action short", () => {
+  assert.deepEqual(F.events(F.score(picks(), squad({2: el(2, 1, 90, 2, {}, {defensive_contribution: 9})}))).map(x => x.kind).filter(k => k === "near"), ["near"]);
+});
