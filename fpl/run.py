@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from . import backtest, experts, history, model, myteam, optimise, sources, videos
+from . import backtest, experts, history, model, myteam, optimise, saved, sources, videos
 from . import settings as S
 
 PARTS = {"pts_minutes": "minutes", "pts_goals": "goals", "pts_assists": "assists",
@@ -97,6 +97,8 @@ def main():
         for week, same in zip(moves or [], stay or []):
             week["stay"] = same["points"]
 
+    saved.keep(pred, pool, next_gw, now, moves)
+
     print("     Collecting expert tips")
     seen = experts.videos()
     people = list(zip(pool.player, pool.name.fillna(""), pool.full_name, pool.team.map(teams.name)))
@@ -109,6 +111,7 @@ def main():
     record = record[record.player.isin(pool.player)]
     write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, test, fix, strength)
     write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals)
+    saved.write_web(saved.history(test, matches, pool, next_gw))
     print(f"\nDone. Next deadline: gameweek {next_gw}, {deadlines[next_gw]:%d %b %H:%M} UTC")
 
 

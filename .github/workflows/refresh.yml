@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write               # to store predictions in the branch "predictions"
   pages: write
   id-token: write
 concurrency:
@@ -41,6 +41,18 @@ jobs:
       - run: python -m fpl.run
         env:
           GEMINI_KEY: ${{ secrets.GEMINI_KEY }}     # optional, for tips from videos
+      - name: Keep the predictions for the next deadline
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true         # the page matters more
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch origin predictions:refs/remotes/origin/predictions; then git worktree add -B predictions ../saved origin/predictions
+          else git worktree add --orphan -b predictions ../saved; fi
+          cp data/saved/gw*.json ../saved/
+          cd ../saved
+          git add gw*.json
+          git diff --cached --quiet || { git commit -m "Predictions before the next deadline"; git push origin predictions; }
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web

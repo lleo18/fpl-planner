@@ -29,6 +29,7 @@ tab and turn the workflow back on.
 | `fpl/myteam.py` | Reads your squad (it can't change it) |
 | `fpl/experts.py` | Collects expert tips, new videos and the top 50 managers' squads |
 | `fpl/videos.py` | Picks tips out of FPL videos with Google's Gemini (optional) |
+| `fpl/saved.py` | Keeps the predictions made before each deadline |
 | `fpl/run.py` | Runs everything in order |
 | `relay/worker.js` | Fetches public teams and leagues for the web app |
 | `web/` | The web app: plain HTML and JavaScript |
@@ -38,6 +39,11 @@ tab and turn the workflow back on.
 FPL shows a squad publicly only after the deadline. The tool reads it from FPL then. FPL closes for a while after each
 deadline, and until it opens the page keeps the last squad and says so. Before the deadline it uses
 `config/my_team.json`, and you can try changes in the web app.
+
+## Planning week by week
+`web/plan.js` keeps transfers, line-up, captain and chip for each gameweek, and works out the squad, money and free
+transfers that follow. Tests in `tests/plan.test.js`. "This week" shows the solver's advice. A transfer must add at least
+`WORTH_IT` points (`fpl/settings.py` and `web/planner-worker.js`), or the advice is to save it.
 
 ## Friends' teams and mini-leagues
 Anyone can open the online version and add their own team. Teams are saved only in that person's browser.
@@ -69,7 +75,8 @@ Settings > Secrets and variables > Actions as `GEMINI_KEY`. Never put it in a fi
 - Predictions don't know line-ups, press conferences or a new manager's plans.
 - Opponents are rated on attack and defence, not by playing position: that was tested and didn't improve predictions.
 - Bonus points use past bonus, so this season's rule changes show up gradually.
-- The transfer plan makes at most two transfers a gameweek and doesn't plan chips.
+- The plan for your own team makes at most two transfers a gameweek. It plans around the chips you choose, but doesn't choose them.
+- Plans use today's prices for future gameweeks.
 
 ## Data
 [FPL Core Insights](https://github.com/olbauday/FPL-Core-Insights) and
