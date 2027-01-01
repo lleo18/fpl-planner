@@ -1,8 +1,9 @@
 """Keeps the last prediction made before each deadline, so it can be compared with what happened.
 
 Every run writes the next gameweek to data/saved. On GitHub the workflow then stores that file in the branch
-"predictions", where it stays as it was at the deadline. Older gameweeks are worked out again by backtest.py
-from what was known at the time, and are marked as such.
+"predictions", where it stays as it was at the deadline. GW4-19 are from before the saving started: they were worked
+out once, on 1 Jan 2027, from what was known at each deadline, and are in config/saved.
+A past prediction is never worked out again, or your season would change whenever the model does.
 """
 import json
 import urllib.error
@@ -30,24 +31,24 @@ def keep(pred, pool, gw, now, moves):
 
 def read(gw):
     """A saved gameweek whose deadline has passed, or None."""
-    try:
-        path = download(f"{BRANCH}gw{gw}.json", f"saved/gw{gw}.json")
-    except (urllib.error.HTTPError, OSError):
-        path = EXTRA / f"gw{gw}.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+    path = EXTRA / f"gw{gw}.json"
+    if not path.exists():
+        try:
+            path = download(f"{BRANCH}gw{gw}.json", f"saved/gw{gw}.json")
+        except (urllib.error.HTTPError, OSError):
+            return None
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def history(test, matches, pool, next_gw):
+def history(matches, pool, next_gw):
     """Every past gameweek: what was predicted and what each player got.
     {gw: {saved: time or None, players: {FPL id: [predicted, points, minutes]}}}; points are None until known."""
     ids = pool.set_index("player").id.astype(int).to_dict()
     real = matches[matches.season == S.SEASON].groupby(["gw", "player"])[["points", "minutes"]].sum()
-    again = {g: dict(zip(d.player, d.xpts)) for g, d in test.groupby("gw")}
     out = {}
     for gw in range(1, next_gw):
         kept = read(gw)
-        x = {int(e): v[0] for e, v in kept["players"].items()} if kept else {
-            ids[p]: round(float(v), 2) for p, v in again.get(gw, {}).items() if p in ids}
+        x = {int(e): v[0] for e, v in kept["players"].items()} if kept else {}
         now = real.loc[gw] if gw in real.index.get_level_values(0) else pd.DataFrame(columns=["points", "minutes"])
         got = {ids[p]: (int(r.points), int(r.minutes)) for p, r in now.iterrows() if p in ids}
         out[gw] = dict(saved=kept["saved"] if kept else None, predicted=bool(x),

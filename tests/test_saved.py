@@ -18,11 +18,10 @@ def test_double_gameweek_is_added_up_and_only_next_gameweek_kept(tmp_path, monke
     assert kept["players"] == {"1": [5.5, 150], "2": [1.0, 30]} and kept["saved"] == "2027-01-05T17:41:00Z"
 
 
-def test_saved_numbers_win_over_recalculated_ones(monkeypatch):
+def test_a_missing_gameweek_is_left_empty_and_never_recalculated(monkeypatch):
     monkeypatch.setattr(saved, "read", lambda gw: dict(saved="then", players={"1": [5.5, 90]}) if gw == 2 else None)
     matches = pd.DataFrame({"season": S.SEASON, "gw": [1, 2], "player": [111, 111], "points": [2, 7], "minutes": [90, 80]})
-    test = pd.DataFrame({"gw": [1, 2], "player": [111, 111], "xpts": [4.0, 4.0]})
-    w = saved.history(test, matches, POOL, 4)
-    assert w[1]["players"][1] == [4.0, 2, 90] and w[1]["saved"] is None
+    w = saved.history(matches, POOL, 4)
+    assert w[1] == dict(saved=None, predicted=False, players={1: [None, 2, 90]})
     assert w[2]["players"][1] == [5.5, 7, 80] and w[2]["saved"] == "then"
     assert w[3] == dict(saved=None, predicted=False, players={})
