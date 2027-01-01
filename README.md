@@ -35,7 +35,8 @@ tab and turn the workflow back on.
 | `config/my_team.json` | Your squad, selling prices, bank and free transfers |
 
 ## Your squad
-FPL shows a squad publicly only after the deadline. The tool reads it from FPL then. Before the deadline it uses
+FPL shows a squad publicly only after the deadline. The tool reads it from FPL then. FPL closes for a while after each
+deadline, and until it opens the page keeps the last squad and says so. Before the deadline it uses
 `config/my_team.json`, and you can try changes in the web app.
 
 ## Friends' teams and mini-leagues

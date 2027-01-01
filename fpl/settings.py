@@ -10,6 +10,7 @@ RAW = ROOT / "data" / "raw"          # downloaded files (cache)
 OUT = ROOT / "data" / "powerbi"      # tidy tables for Power BI
 WEB = ROOT / "web"                   # the web app
 MY_TEAM = ROOT / "config" / "my_team.json"
+LAST_TEAM = ROOT / "data" / "my_team.json"     # the newest squad FPL has shown
 
 ENTRY_ID = 4180202                   # your FPL team ID
 OWNER = "Leo's team"                 # its name in the web app
