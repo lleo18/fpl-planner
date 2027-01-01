@@ -3,10 +3,11 @@
    data: {live: FPL's event/N/live, fixtures: FPL's fixtures for that gameweek}. Players are FPL's own numbers (element). */
 const FPLLive = {
   /* expected bonus in one match: the three best bonus scores get 3, 2 and 1, and equal scores share the better one.
-     Early in a match the scores mean little, so nothing is expected before the hour. */
+     Early in a match the scores mean little, so nothing is expected before the hour. FPL usually counts its own expected
+     bonus into the points during the match. Then nothing is added here, but it isn't final until the match is "finished". */
   bonus(fixture) {
     const of = k => { const s = (fixture.stats || []).find(x => x.identifier === k); return s ? [...s.h, ...s.a] : []; };
-    if (!fixture.started || fixture.minutes < 60 || of("bonus").length) return new Map();         // nothing yet, or FPL has already added it
+    if (!fixture.started || fixture.minutes < 60 || of("bonus").length) return new Map();         // nothing yet, or FPL already counts it
     const bps = of("bps").filter(x => x.value > 0), out = new Map();
     for (const x of bps) { const rank = 1 + bps.filter(y => y.value > x.value).length; if (rank <= 3) out.set(x.element, 4 - rank); }
     return out;
@@ -21,9 +22,9 @@ const FPLLive = {
     for (const e of live.elements) {
       const matches = e.explain.filter(x => byId.has(x.fixture)).map(x => { const f = byId.get(x.fixture), stats = {};
         for (const s of x.stats) stats[s.identifier] = {value: s.value, points: s.points + (s.points_modification || 0)};
-        return {f, stats, mins: stats.minutes?.value || 0, bonus: bonus.get(f.id).get(e.id) || 0, state: f.finished_provisional || f.finished ? "done" : f.started ? "on" : "later"}; });
-      const extra = matches.reduce((a, m) => a + m.bonus, 0), left = matches.filter(m => m.state !== "done").length, s = e.stats;
-      out.set(e.id, {id: e.id, stats: s, matches, extra, left, points: s.total_points + extra, on: matches.some(m => m.state === "on"),
+        return {f, stats, mins: stats.minutes?.value || 0, bonus: bonus.get(f.id).get(e.id) || 0, maybe: bonus.get(f.id).get(e.id) || (!f.finished && stats.bonus?.points) || 0, state: f.finished_provisional || f.finished ? "done" : f.started ? "on" : "later"}; });
+      const sum = k => matches.reduce((a, m) => a + m[k], 0), left = matches.filter(m => m.state !== "done").length, s = e.stats;
+      out.set(e.id, {id: e.id, stats: s, matches, extra: sum("maybe"), left, points: s.total_points + sum("bonus"), on: matches.some(m => m.state === "on"),
         played: s.minutes > 0 || !!s.played, out: !left && !(s.minutes > 0 || s.played)});
     }
     return out;
@@ -121,7 +122,7 @@ const FPLLive = {
         if (!done) continue;
         if (!m.mins) { add(m, "absent", 0); continue; }
         if (pt("clean_sheets") > 0 && type < 3) add(m, "clean", pt("clean_sheets"));
-        const sure = pt("bonus") > 0, b = sure ? pt("bonus") : m.bonus;
+        const sure = !m.maybe, b = m.maybe || pt("bonus");
         if (b) add(m, sure ? "bonus" : "bonusmaybe", b, {n: b});
         if (m.mins < 60 && !v("red_cards")) add(m, p.stats.starts ? "early" : "cameo", pt("minutes"), {mins: m.mins});
         const near = {2: 10, 3: 12, 4: 12}[type] - FPLLive.count(p, m, "defensive_contribution");
