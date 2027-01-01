@@ -3,6 +3,7 @@
    Start with what happened ("Assist for {name}!"), then the joke. Keep the joke easy: many readers don't speak English first.
    {name} player   {club} his club   {opp} opponent   {pts} points for your team   {raw} points before the armband
    {xg} expected goals   {n} how many   {mins} minutes   {actions} tackles, blocks and so on   {other} the player he replaced
+   {need} defensive actions that bring 2 points   {left} how many of them are missing
    Only say what FPL reports. It counts chances (xG), so "he had good chances" is fine, "he hit the post" is not. */
 const FPLComments = {
   goal: ["GOAL for {name}! You always believed in him. Right?", "GOAL for {name}! This is why you bought him.", "{name} SCORES against {opp}! Time for a small victory dance.", "GOAL for {name}! Everyone who sold him is crying now.", "{name} SCORES! Act normal. You knew this would happen.", "GOAL for {name}! You are a genius. Tell everyone.", "{name} SCORES! Wake up the neighbours."],
@@ -16,6 +17,7 @@ const FPLComments = {
   saves: ["{n} saves for {name}! He is busy, and you are happy.", "{name} has made {n} saves! His defenders should buy him dinner.", "{n} saves for {name}! {opp} are getting angry."],
   pensave: ["{name} SAVES A PENALTY! Run around the living room!", "PENALTY SAVED by {name}! Build him a statue."],
   defcon: ["Defensive points for {name}! {actions} tackles, blocks and other hard work.", "{actions} defensive actions for {name}! Not pretty, but it gives you points.", "Defensive points for {name}! He works harder than you do on a Monday."],
+  close: ["{name} has {actions} defensive actions. At {need} he gets 2 points. Tackle somebody!", "{name} needs {left} more for 2 defensive points. Kick the ball away, man!", "{actions} defensive actions for {name}, and {need} gives 2 points. Everybody attack him, please."],
   bonusmaybe: ["{n} bonus points coming for {name}! FPL will confirm them later.", "{name} should get {n} bonus. Don't celebrate yet, FPL has not confirmed it."],
   bonus: ["{n} bonus for {name}, now confirmed! Free points are the best points.", "{name} gets {n} bonus! It's official."],
   subin: ["{name} comes in from your bench because {other} did not play! Great planning. Or luck.", "Automatic sub: {name} in, {other} out. Say you planned it."],
