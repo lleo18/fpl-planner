@@ -48,7 +48,7 @@ using the same rules as `fpl/optimise.py`.
 
 ## Live
 The Live page shows your squad's points during matches, a live mini-league table and which players to cheer for, next to
-a Teksti-TV screen with comments on your players. It needs the relay. While matches are on it asks FPL once a minute.
+a Text TV screen with comments on your players. It needs the relay. While matches are on it asks FPL once a minute.
 - `web/live.js`: expected bonus, automatic substitutions, captaincy and what counts as an event. Tests in `tests/live.test.js`.
 - `web/comments.js`: the comments. Add your own lines there. No AI is used.
 - `web/live-view.js`: the page.

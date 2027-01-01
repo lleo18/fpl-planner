@@ -373,12 +373,19 @@ function header() { const keys = [...(D.team ? ["site"] : []), ...Object.keys(st
   $("#who").innerHTML = opts([...keys.map(k => [k, nameOf(k)]), ["+", "Add a team…"]], store.active); }
 
 /* ---------- mini-league ---------- */
+const MOST = 100;        // the league menus leave out bigger leagues, such as your country
+/* FPL sends 50 managers at a time. Leagues of up to 100 are read whole, and bigger ones give their top 50. */
+async function standings(id) {
+  const page = n => `leagues-classic/${id}/standings/?page_standings=${n}`, [one] = await ask([page(1)]); if (bad(one) || !one.standings.has_next) return one;
+  const [two] = await ask([page(2)]); if (!bad(two) && !two.standings.has_next) one.standings = {...two.standings, results: [...one.standings.results, ...two.standings.results]};
+  return one;
+}
 let L = null, mine = {}, asked = {};           // names and squads of other managers stay in memory only
 async function loadLeague(text) {
   const id = num(text); if (!id) { L = {error: "That doesn't look like a league ID or address."}; return render(); }
   const gw = G[0] - 1, me = entryOf(store.active); store.teams[store.active].league = id; save(); const job = L = {id, busy: true}; render();
   try {
-    const [table] = await ask([`leagues-classic/${id}/standings/?page_standings=1`]);
+    const table = await standings(id);
     if (bad(table)) L = {id, error: table?.error === 404 ? `FPL has no classic league with the ID ${id}. Head-to-head leagues don't work here.` : down};
     else {
       const rows = table.standings.results, got = await ask(rows.map(r => `entry/${r.entry}/event/${gw}/picks/`));
@@ -393,7 +400,7 @@ async function loadLeague(text) {
   if (view() === "league") render();
 }
 async function myLeagues() { const me = entryOf(store.active); if (!RELAY || !me || asked[me]) return; asked[me] = 1;
-  try { const [w] = await ask([`entry/${me}/`]); if (bad(w)) { delete asked[me]; return; } mine[me] = w.leagues.classic.sort((a, b) => (b.league_type === "x") - (a.league_type === "x") || a.rank_count - b.rank_count).map(l => [l.id, `${l.name} (${l.rank_count?.toLocaleString("en-GB") ?? "?"})`, l.rank_count]); if (view() === "league") render(); if (view() === "live") { render(); Live.league(); } } catch { delete asked[me]; } }
+  try { const [w] = await ask([`entry/${me}/`]); if (bad(w)) { delete asked[me]; return; } mine[me] = w.leagues.classic.filter(l => l.rank_count <= MOST).sort((a, b) => (b.league_type === "x") - (a.league_type === "x") || a.rank_count - b.rank_count).map(l => [l.id, `${l.name} (${l.rank_count?.toLocaleString("en-GB") ?? "?"})`]); if (view() === "league") render(); if (view() === "live") { render(); Live.league(); } } catch { delete asked[me]; } }
 const CHIP = {wildcard: "Wildcard", freehit: "Free hit", bboost: "Bench boost", "3xc": "Triple captain"};
 function leagueView() {
   if (!T) return welcome();
@@ -421,9 +428,9 @@ function rival(entry) {
 }
 
 /* ---------- live ---------- */
-const Live = FPLLiveView({esc, byE, ask, shirt, down, clubs: D.clubs || {}, club: t => D.teams[t] || t, open: () => view() === "live", render: () => render(), entry: () => store.active && entryOf(store.active), name: () => nameOf(store.active),
-  leagues() { myLeagues(); return mine[entryOf(store.active)] || []; },
-  league() { const l = mine[entryOf(store.active)] || []; return store.teams[store.active].league || (l[0]?.[2] <= 50 ? l[0][0] : 0); },      // the one chosen last, or your smallest
+const Live = FPLLiveView({esc, byE, ask, standings, most: MOST, shirt, down, clubs: D.clubs || {}, club: t => D.teams[t] || t, open: () => view() === "live", render: () => render(), entry: () => store.active && entryOf(store.active), name: () => nameOf(store.active),
+  leagues() { myLeagues(); return mine[entryOf(store.active)]; },
+  league() { const l = mine[entryOf(store.active)] || []; const last = store.teams[store.active].league; return l.some(x => x[0] === last) ? last : l[0]?.[0]; },      // the one chosen last, or your smallest
   setLeague(id) { store.teams[store.active].league = id; L = null; save(); },
   dialog(html) { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }});
 const liveView = () => !T ? welcome() : Live.view();

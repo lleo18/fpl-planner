@@ -1,5 +1,5 @@
 "use strict";
-/* The comments on the Teksti-TV page. Add your own lines here: one is picked for each event, and it stays the same.
+/* The comments on the Text TV page. Add your own lines here: one is picked for each event, and it stays the same.
    {name} player   {club} his club   {opp} opponent   {pts} points for your team   {raw} points before the armband
    {xg} expected goals   {n} how many   {mins} minutes   {actions} tackles, blocks and so on   {other} the player he replaced
    Only say what FPL reports. It counts chances (xG), so "he had good chances" is fine, "he hit the post" is not. */
