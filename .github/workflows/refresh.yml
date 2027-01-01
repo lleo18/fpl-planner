@@ -53,6 +53,8 @@ jobs:
           cd ../saved
           git add gw*.json
           git diff --cached --quiet || { git commit -m "Predictions before the next deadline"; git push origin predictions; }
+      - name: Give every file a new address, so that a browser never mixes old and new ones
+        run: sed -i -E "s/(<script src=\"[a-z-]+\.js)\"/\1?v=$GITHUB_RUN_ID\"/g" web/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
