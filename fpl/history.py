@@ -69,10 +69,10 @@ def snapshots(season, gws, latest_age=None, fix=None):
     return s[s.player.notna()].astype({"player": int})
 
 
-def current_season(snaps, fix, max_age_hours):
+def current_season(snaps, fix, max_age_hours, season):
     """Turn gameweek totals into match rows (a double gameweek is split evenly)."""
-    clubs = sources.core(S.SEASON, "team_history.csv", max_age_hours)
-    codes = sources.core(S.SEASON, "players.csv", max_age_hours).set_index("player_id").player_code
+    clubs = sources.core(season, "team_history.csv", max_age_hours)
+    codes = sources.core(season, "players.csv", max_age_hours).set_index("player_id").player_code
     clubs["player"] = clubs.player_id.map(codes)
     d = snaps.merge(clubs[["player", "gw", "team_code"]], on=["player", "gw"])
     d = d.rename(columns=RENAME | {"team_code": "team", "now_cost": "price"})
@@ -86,24 +86,25 @@ def current_season(snaps, fix, max_age_hours):
     matches = d.groupby(["player", "gw"]).opp.transform("size")
     for c in STATS:
         d[c] = d[c] / matches
-    d["season"] = S.SEASON
+    d["season"] = season
     return d
 
 
-def build(max_age_hours=6):
-    """Returns (matches, fixtures, snapshots of this season)."""
+def build(max_age_hours=6, season=None, past=None):
+    """Returns (matches, fixtures, snapshots of this season). An earlier season can be rebuilt for tests."""
+    season, past = season or S.SEASON, S.PAST_SEASONS if past is None else past
     keep = ["season", "gw", "date", "player", "pos", "team", "opp", "home", "price",
             "team_goals"] + STATS
-    fix = fixtures(S.SEASON, max_age_hours)
+    fix = fixtures(season, max_age_hours)
     played = sorted(fix[fix.done].gw.unique())
-    snaps = snapshots(S.SEASON, played, max_age_hours, fix)
-    parts = [past_season(s)[keep] for s in S.PAST_SEASONS]
-    parts.append(current_season(snaps, fix, max_age_hours)[keep])
+    snaps = snapshots(season, played, max_age_hours, fix)
+    parts = [past_season(s)[keep] for s in past]
+    parts.append(current_season(snaps, fix, max_age_hours, season)[keep])
     m = pd.concat(parts, ignore_index=True)
     m[STATS] = m[STATS].apply(pd.to_numeric)
     m = m.dropna(subset=["player", "team", "opp"]).astype({"player": int, "team": int, "opp": int})
     # Did FPL list the player as out before this match? Then a blank says little about form.
-    prev = snaps[["player", "gw", "status"]].assign(gw=snaps.gw + 1, season=S.SEASON)
+    prev = snaps[["player", "gw", "status"]].assign(gw=snaps.gw + 1, season=season)
     m = m.merge(prev, on=["player", "gw", "season"], how="left")
     m["was_out"] = m.status.isin(["i", "s", "u", "n"]) & (m.minutes == 0)
     return m.drop(columns="status").sort_values("date").reset_index(drop=True), fix, snaps

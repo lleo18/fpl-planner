@@ -9,10 +9,11 @@ import pandas as pd
 
 from . import settings as S
 from .history import build, fixtures, snapshots
+from .minutes import snapshot_pool
 from .model import predict
 
 
-def walk(matches, fix, snaps, season, gws, cfg=None, edge_weight=0.0):
+def walk(matches, fix, snaps, season, gws, cfg=None, edge_weight=0.0, weights=None):
     rows = []
     prev = {g: x for g, x in snaps.groupby("gw")}
     for g in gws:
@@ -23,19 +24,15 @@ def walk(matches, fix, snaps, season, gws, cfg=None, edge_weight=0.0):
             continue
         actual = matches[(matches.season == season) & (matches.gw == g)]
         club = actual.groupby("player").team.first()
-        pool = pd.DataFrame({"player": s.player, "pos": s.pos, "price": s.now_cost,
-                             "status": s.status, "chance": s.chance_of_playing_next_round,
-                             "news": s.news, "fpl": pd.to_numeric(s.ep_next, errors="coerce"),
-                             "ppg": s.points_per_game, "form": s.form})
-        pool["team"] = pool.player.map(club)
-        pool = pool.dropna(subset=["team"]).astype({"team": int})
-        d, _ = predict(matches[matches.date < now], f, now, pool, cfg, edge_weight)
+        pool = snapshot_pool(s, club)
+        d, _ = predict(matches[matches.date < now], f, now, pool, cfg, edge_weight, weights)
         d = d.groupby("player").agg(pos=("pos", "first"), xpts=("xpts", "sum"), price=("price", "first"),
-                                    xmin=("minutes", "sum"),
+                                    xmin=("minutes", "sum"), p_start=("p_start", "mean"),
                                     haul=("haul", "max"), blank=("blank", "min"), fpl=("fpl", "first"),
                                     ppg=("ppg", "first"), form=("form", "first"),
                                     edge=("edge", "mean"))
-        real = actual.groupby("player")[["points", "minutes"]].sum()
+        real = actual.groupby("player").agg(points=("points", "sum"), minutes=("minutes", "sum"),
+                                            started=("starts", "max"))
         rows.append(d.join(real, how="inner").assign(gw=g).reset_index())
     return pd.concat(rows, ignore_index=True)
 

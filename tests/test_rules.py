@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from fpl import myteam, optimise, run
+from fpl import minutes, myteam, optimise, run
 from fpl.model import availability, poisson
 
 DAY = pd.Timedelta(days=1)
@@ -83,6 +83,49 @@ def test_plan_is_legal():
         assert [sum(players[i]["pos"] == p for i in now) for p in ("GKP", "DEF", "MID", "FWD")] == [2, 5, 5, 3]
         teams = [players[i]["team"] for i in now]
         assert max(teams.count(t) for t in teams) <= 3
+
+
+# ----------------------------------------------------------- minutes
+def news_pool(**change):
+    row = dict(player=1, pos="MID", team=3, price=7.0, owned=10.0, status="a", chance=None, news="")
+    return pd.DataFrame([row | change])
+
+
+def heard(pool, gw=20, fpl=None, **news):
+    row = dict(player=1, who="Manager", date="2026-12-31", sure="manager", text="Words.") | news
+    return minutes.use_news(pool, [row], gw, 20, NOW, {1: fpl}).iloc[0]
+
+
+def test_team_news_becomes_a_flag():
+    assert tuple(heard(news_pool(), chance=50)[["status", "chance"]]) == ("d", 50)
+    assert tuple(heard(news_pool(status="d", chance=25, news="x"), chance=100)[["status", "chance", "news"]]) == ("a", 100, "")
+    out = heard(news_pool(), back="2027-01-20")
+    assert out.status == "i" and minutes.return_date(out.news, NOW) == pd.Timestamp("2027-01-20", tz="UTC")
+
+
+def test_team_news_that_must_not_count():
+    assert heard(news_pool(), chance=0, sure="rumour").status == "a"
+    assert heard(news_pool(), chance=0, gw=19).status == "a"                                    # an old gameweek
+    assert heard(news_pool(status="s", chance=0, news="x"), chance=100).status == "s"           # banned stays banned
+    later = heard(news_pool(status="d", chance=25, news="x"), fpl="2027-01-01T09:00:00Z", chance=100)
+    assert later.chance == 25                                                                   # FPL knew more
+    same = heard(news_pool(status="d", chance=25, news="x"), fpl="2026-12-31T09:00:00Z", chance=75)
+    assert same.chance == 25
+
+
+def test_chance_to_play():
+    days = pd.date_range("2026-10-01", periods=12, freq="7D", tz="UTC")
+    base = dict(pos="MID", team=3, opp=4, was_out=False)
+    m = pd.DataFrame([base | dict(player=p, date=d, minutes=90 * s, starts=s)
+                      for d in days for p, s in ((1, 1), (2, 0), (3, 1), (4, 1))]).sort_values("date")
+    pool = pd.concat([news_pool(player=1), news_pool(player=2), news_pool(player=3, status="d", chance=50),
+                      news_pool(player=4, status="s", chance=0, news="Suspended until 16 Jan")])
+    x = minutes.features(m, NOW, pool).reset_index()
+    x = pd.concat([x.assign(date=NOW + pd.Timedelta(days=7 * k), ahead=k) for k in (0, 7)])
+    start, play = minutes.chances(x, minutes.load())
+    regular, bench, doubt, banned = start[:4]
+    assert regular > 0.85 and 0.75 > doubt > bench and bench < 0.05 and banned == 0
+    assert start[7] > 0.3 and (play >= start).all()                                             # back from the ban
 
 
 def test_every_transfer_is_free_or_a_hit():

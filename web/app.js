@@ -38,6 +38,13 @@ const ui = Object.assign({from: G[0], weeks: 5, pos: "ALL", q: "", max: 16, sort
 if (!G.includes(ui.from)) ui.from = G[0];
 if (!G.includes(ui.a) || !G.includes(ui.b)) { ui.a = G[0]; ui.b = G[Math.min(3, G.length - 1)]; }
 ui.cmp = ui.cmp.filter(i => P.has(i)); ui.keep = ui.keep.filter(i => P.has(i));
+/* minutes you corrected yourself: {player: {gameweek: minutes per match}}. Kept in this browser, and dropped once the gameweek has begun */
+store.mins ??= {};
+for (const i of Object.keys(store.mins)) { for (const g of Object.keys(store.mins[i])) if (!G.includes(+g)) delete store.mins[i][g]; if (!Object.keys(store.mins[i]).length) delete store.mins[i]; else if (P.has(+i)) FPLMinutes.apply(P.get(+i), store.mins[i]); }
+const corrected = () => Object.keys(store.mins).map(Number).filter(i => P.get(i)?.fixed);
+function setMins(i, fix) { const p = P.get(i); if (Object.keys(fix).length) store.mins[i] = fix; else delete store.mins[i]; FPLMinutes.apply(p, fix); minsChanged(); save(); render(); info(i, true); }
+/* plans and line-ups worked out with the old minutes no longer hold */
+function minsChanged() { solving?.terminate(); solving = null; solveNote = chipNote = ""; sync(); }
 let sel = null, swapping = false, shown = 40, undo = [];
 /* A team's latest squad from FPL. The page's own team can be fetched here too, when FPL shows it before the next refresh. */
 const base = k => { const t = store.teams[k] || {}; return k !== "site" ? t.team : D.team && t.newer?.gw > D.team.gw ? t.newer : D.team; };
@@ -105,7 +112,7 @@ const span = () => G.slice(G.indexOf(ui.from), G.indexOf(ui.from) + ui.weeks);
 const heat = x => `background:color-mix(in oklab,var(--heat) ${Math.round(Math.max(0, Math.min(1, (x - 2.2) / 4.4)) ** 1.5 * 84 + 4)}%,var(--card))`;
 const cell = (p, gw, mins) => { const g = p.x[gw]; if (!g) return `<span class="cell" title="Gameweek ${gw}: no match">–<small>blank</small></span>`;
   const v = pts(p, gw), m = Math.round(g.reduce((a, x) => a + x[4], 0));
-  return `<span class="cell" style="${heat(v)}" title="Gameweek ${gw}: ${f1(v)} points, ${m} minutes expected">${f1(v)}<small>${g.map(x => esc(x[1]) + ` <span>(${x[2] ? "H" : "A"})</span>`).join("<br>")}</small>${mins ? `<small>${m} min</small>` : ""}</span>`; };
+  const own = store.mins[p.id]?.[gw] !== undefined; return `<span class="cell${own ? " own" : ""}" style="${heat(v)}" title="Gameweek ${gw}: ${f1(v)} points, ${m} minutes ${own ? "by your own estimate" : "expected"}">${f1(v)}<small>${g.map(x => esc(x[1]) + ` <span>(${x[2] ? "H" : "A"})</span>`).join("<br>")}</small>${mins ? `<small>${m} min</small>` : ""}</span>`; };
 const cells = (p, gws) => `<span class="cells">${gws.map(g => cell(p, g)).join("")}</span>`;
 const opts = (list, v) => list.map(([k, t]) => `<option value="${k}"${String(k) === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("");
 const posBtns = (k) => `<div class="row" role="group" aria-label="Position">${["ALL", ...POS].map(x => `<button data-set="${k}" data-v="${x}" aria-pressed="${ui[k] === x}">${x === "ALL" ? "All" : x}</button>`).join("")}</div>`;
@@ -258,11 +265,11 @@ const keepBox = () => `<h2>Keep these players</h2><p class="muted" style="margin
 /* The plan is solved in the background, on the visitor's own computer or phone. The site's own team comes solved. */
 let solving = null, solveNote = "", chipNote = "";
 const chipsIn = () => G.map(g => draft.w[g]?.chip || null), kept = () => ui.keep.filter(i => orig.includes(i));
-const sig = () => JSON.stringify([D.updated, stamp, T.bank, T.free_transfers, kept(), chipsIn()]);
+const sig = () => JSON.stringify([D.updated, stamp, T.bank, T.free_transfers, kept(), chipsIn(), ...(corrected().length ? [store.mins] : [])]);
 function answer() {
   const own = store.teams[store.active].solved; if (own?.sig === sig()) return own;
   const plain = FPLPlan.key(T.chip) && T.gw === G[0] ? FPLPlan.key(T.chip) : null, same = chipsIn().every((c, i) => c === (i ? null : plain));
-  return T === D.team && D.plan && !kept().length && same && (!plain || plain === "3xc") ? {weeks: D.plan, rivals: D.rivals || {}} : null;
+  return T === D.team && D.plan && !kept().length && !corrected().length && same && (!plain || plain === "3xc") ? {weeks: D.plan, rivals: D.rivals || {}} : null;
 }
 function problem(n) {
   const gws = G.slice(0, n), mine = new Set(orig), tot = new Map(D.players.map(p => [p.id, sum(p, gws)])), pool = new Set(orig);
@@ -295,7 +302,7 @@ function compareChips() { const a = answer(); if (!a || solving) return; const f
 const pairs = x => { const spare = [...x.buy]; return x.out.map(o => `${nm(o)} → ${nm(spare.splice(Math.max(0, spare.findIndex(n => env.pos(n) === env.pos(o))), 1)[0])}`).join(", "); };
 function weekView() {
   if (!T) return welcome();
-  const a = answer(), head = t => `<div class="wrap" style="padding-top:24px"><p class="muted">GW${G[0]}, for ${esc(nameOf(store.active))}</p>${late() ? lateBox() : ""}${t}</div>`;
+  const a = answer(), head = t => `<div class="wrap" style="padding-top:24px"><p class="muted">GW${G[0]}, for ${esc(nameOf(store.active))}</p>${late() ? lateBox() : ""}${ownMins()}${t}</div>`;
   if (!a) return head(solving ? `<p class="answer" role="status">Working out your week…</p><p class="muted">This can take a minute on a phone. You can use the other pages meanwhile.</p>` : `<p class="answer">No answer yet</p><p>${solveNote || "Your plan is worked out once your latest squad is here."}</p><button class="go" data-act="solve" style="margin-top:12px">${late() ? "Plan with the old squad" : "Try again"}</button><div style="margin-top:32px">${keepBox()}</div>`);
   const S = asPlan(a).sims, gws = a.weeks.map(x => x.gw), w = S[G[0]], R = a.rivals || {}, close = Math.min(R.wait?.behind ?? 99, R.other?.behind ?? 99), any = FPLPlan.unlimited(w.chip);
   const X = D.expert?.tips?.gw === G[0] ? [...(D.expert.spoken || []), ...D.expert.tips.tips] : [], voices = (i, k) => new Set(X.filter(t => t.player === i && t.kind === k).map(t => t.channel || t.who)).size;
@@ -332,7 +339,8 @@ function playersView() {
    <label class="field">From<select id="a" data-ui="a">${opts(G.map(g => [g, "GW" + g]), ui.a)}</select></label><label class="field">To<select id="b" data-ui="b">${opts(G.map(g => [g, "GW" + g]), ui.b)}</select></label>
    <label class="field">Price<select id="lmax" data-ui="lmax">${opts(prices, ui.lmax)}</select></label><label class="field">Ownership<select id="lown" data-ui="lown">${opts(owns, ui.lown)}</select></label>
    <label class="field">Sort by<select id="lsort" data-ui="lsort">${opts([["pts", "Predicted points"], ["val", "Points per £m"], ["dif", "Differential score"], ["haul", "Chance of a 10+ score"], ["o", "Ownership"], ["c", "Price"], ["tot", "Points so far"]], ui.lsort)}</select></label></div>
-   <p class="muted small">Differential score is predicted points × the share of managers who don't own the player. Minutes are what the model expects on average, including the chance of not playing. The 10+ chance is for at least one such score in the gameweeks shown.</p>
+   <p class="muted small">Differential score is predicted points × the share of managers who don't own the player. Minutes are what the model expects on average, including the chance of not playing. To correct a player's minutes, open the player. The 10+ chance is for at least one such score in the gameweeks shown.</p>
+   ${ownMins()}
    <div id="list">${list()}</div></div>${tray()}`;
 }
 function list() {
@@ -352,20 +360,36 @@ function compare() {
 }
 
 /* ---------- player details ---------- */
+const ownMins = () => corrected().length ? `<p class="hint" style="margin-top:12px"><span>Using your own minutes for ${corrected().map(i => `<button class="name" data-info="${i}">${esc(P.get(i).n)}</button>`).join(", ")}.</span><button data-act="clearmins">Clear all</button></p>` : "";
+/* expected minutes, which you can change when you know more than the planner does */
+function minutesBox(p, gw) {
+  const k = p.g.findIndex(g => g[0] === gw), z = p.z?.[k], fix = store.mins[p.id] || {}; if (!p.z?.length) return "";
+  const first = g => p.g[p.g.findIndex(x => x[0] === g)], was = g => (p.g0 || p.g)[p.g.findIndex(x => x[0] === g)][4];
+  return `<h3>Minutes</h3><p class="muted">${z ? `The planner gives a ${z[0]}% chance to start in GW${gw}. ` : ""}If you know better, change the minutes per match here and every page follows.</p>
+   <div class="mins">${G.filter(g => p.x[g]).map(g => `<label class="field">GW${g}<input id="min${g}" data-min="${g}" data-id="${p.id}" inputmode="numeric" autocomplete="off" class="${fix[g] !== undefined ? "own" : ""}" value="${first(g)[4]}">${fix[g] !== undefined ? `<small>was ${was(g)}</small>` : ""}</label>`).join("")}</div>
+   <div class="row" style="margin-top:10px">${z ? `<button id="mout" data-mins="out" data-id="${p.id}">Out in GW${gw}</button><button id="mstart" data-mins="start" data-id="${p.id}">Starts in GW${gw}</button>` : ""}<button id="mall" data-mins="all" data-id="${p.id}">Starts every week</button>${p.fixed ? `<button data-mins="back" data-id="${p.id}">Back to the planner's minutes</button>` : ""}</div>`;
+}
+function quickMins(how, id) {
+  const p = P.get(id), gw = ui.from, fix = {...store.mins[id]}, full = g => Math.round(p.z[p.g.findIndex(x => x[0] === g)][1]);
+  if (how === "out") fix[gw] = 0; if (how === "start") fix[gw] = full(gw); if (how === "all") for (const g of G) if (p.x[g]) fix[g] = full(g);
+  setMins(id, how === "back" ? {} : fix);
+}
 const verdict = v => v[1] < 3 ? "too few matches" : v[5] > .4 ? "strong record" : v[5] < -.4 ? "weak record" : "about usual";
-function info(id) {
+function info(id, stay) {
   const p = P.get(id), gw = ui.from, c = T && cur(), i = c ? c.ids.indexOf(id) : -1, ps = partSum(p, [gw]), top = Math.max(...ps.map(Math.abs), .1), next = G.slice(0, 6), opp = [...new Set(next.flatMap(g => (p.x[g] || []).map(x => x[1])))], vs = opp.map(o => p.vs.find(v => v[0] === o)).filter(Boolean);
+  const at = stay ? dlg.scrollTop : 0, focus = stay && dlg.contains(document.activeElement) ? document.activeElement.id : "";
   dlg.innerHTML = `<div class="det"><button class="x" data-act="close">Close</button><h2>${esc(p.n)}</h2><p class="muted">${esc(D.teams[p.t])}, ${POSN[p.p].toLowerCase()}. ${money(p.c)}, owned by ${f1(p.o)}%, ${p.tot} points from ${p.st} starts. ${diff(p)}</p>
    ${p.news ? `<p class="hint" style="margin-top:10px">⚠ ${esc(p.news)}</p>` : ""}
    ${i >= 0 ? `<div class="row" style="margin-top:14px"><button class="go" data-do="out" data-id="${id}">Transfer out in GW${gw}</button><button data-do="swap" data-id="${id}">${i < 11 ? "Move to bench" : "Bring into line-up"}</button>${i < 11 ? `<button data-do="cap" data-id="${id}" ${c.cap === id ? "disabled" : ""}>Captain</button><button data-do="vice" data-id="${id}" ${c.vice === id ? "disabled" : ""}>Vice</button>` : ""}</div>` : ""}
    <h3>Next ${next.length} gameweeks: ${f1(sum(p, next))} points</h3>${cells(p, next)}
+   ${minutesBox(p, gw)}
    <h3>Upside and risk</h3><div class="row" style="gap:12px 32px">${[[pct(haul(p, [gw])), `10+ points in GW${gw}`], [pct(haul(p, G.slice(0, 4))), "10+ at least once in 4 GWs"], [pct(blank(p, [gw])), `blank in GW${gw} (2 or fewer)`]].map(x => `<div class="fig"><b>${x[0]}</b>${x[1]}</div>`).join("")}</div>
    ${Math.abs(p.luck) >= 1.5 ? `<p class="muted small" style="margin-top:8px">${p.luck > 0 ? "Unlucky lately: he gets the chances but hasn't finished them. Players like this usually go back to scoring at the rate of their chances, not above it." : "Hot finishing: he has scored more than his chances were worth. Such runs rarely last, but the chances themselves usually do."}</p>` : ""}
    <h3>Where the ${f1(pts(p, gw))} points in GW${gw} come from</h3><div class="bars">${D.parts.map((n, k) => Math.abs(ps[k]) >= .05 ? `<span>${n[0].toUpperCase() + n.slice(1)}</span><span class="bk"><i class="${ps[k] < 0 ? "neg" : ""}" style="width:${Math.abs(ps[k]) / top * 100}%"></i></span><span>${f1(ps[k])}</span>` : "").join("")}</div>
    <h3>Record against upcoming opponents</h3>${vs.length ? `<table><thead><tr><th>Opponent</th><th>Matches</th><th>Points avg</th><th>Goals</th><th>Assists</th></tr></thead><tbody>${vs.map(v => `<tr><td style="font:500 16px Barlow,sans-serif">${esc(D.teams[v[0]] || v[0])}<br><span class="diff">${verdict(v)}</span></td><td>${v[1]}</td><td>${f1(v[2])}</td><td>${v[3]}</td><td>${v[4]}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No matches of 45+ minutes against them since 2022.</p>`}
    <p class="muted small" style="margin-top:6px">Matches since 2022/23 with 45 minutes or more. Shown for interest: it doesn't change the prediction.</p>
    ${p.last.length ? `<h3>Last ${p.last.length} matches</h3><table><thead><tr><th>Match</th><th>Minutes</th><th>Goals</th><th>xG</th><th>Assists</th><th>Points</th></tr></thead><tbody>${[...p.last].reverse().map(x => `<tr><td style="font:500 16px Barlow,sans-serif">GW${x[0]} ${esc(x[1])} ${x[2] ? "(H)" : "(A)"}</td><td>${x[4]}</td><td>${x[5]}</td><td>${x[6].toFixed(2)}</td><td>${x[7]}</td><td>${x[3]}</td></tr>`).join("")}</tbody></table><p class="muted small" style="margin-top:6px">Together ${p.last.reduce((a, x) => a + x[5], 0)} goals from chances worth ${f1(p.last.reduce((a, x) => a + x[6], 0))} (xG). The prediction follows the chances, because in tests they told more about the next match than the goals did.</p>` : ""}</div>`;
-  if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0;
+  if (!dlg.open) dlg.showModal(); dlg.scrollTop = at; if (focus) document.getElementById(focus)?.focus();
 }
 
 /* ---------- expert tips ---------- */
@@ -591,6 +615,7 @@ const acts = {
   refetch() { fetchTeam(entryOf(store.active)); }, savebuild: saveBuild, remove: removeTeam, loadleague() { loadLeague($("#lid").value); },
   cancel() { sel = null; swapping = false; },
   undo() { draft = JSON.parse(undo.pop()); lost = []; sync(); sel = null; swapping = false; }, more() { shown += 60; }, clearcmp() { ui.cmp = []; },
+  clearmins() { for (const i of corrected()) FPLMinutes.apply(P.get(i)); store.mins = {}; minsChanged(); },
   reset() { change(() => { draft = fresh(); }); },
   best() { change(() => { const l = lineup(cur().all, ui.from); setLine(w => Object.assign(w, {line: l.ids, cap: l.cap, vice: l.vice})); }); },
 };
@@ -605,6 +630,7 @@ document.addEventListener("click", e => {
   if (d.act) { acts[d.act](); save(); return render(); }
   if (d.set) { ui[d.set] = d.v; shown = 40; save(); return render(); }
   if (d.info) return info(+d.info);
+  if (d.mins) return quickMins(d.mins, +d.id);
   if (d.gw) { ui.from = +d.gw; sel = null; swapping = false; save(); return render(); }
   if (d.drops) return change(() => { const w = week(); w.moves = w.moves.filter(m => m[0] !== +d.drops); });
   if (d.keep) { const i = +d.keep; ui.keep = ui.keep.includes(i) ? ui.keep.filter(x => x !== i) : [...ui.keep, i]; save(); return render(); }
@@ -627,6 +653,8 @@ document.addEventListener("input", e => { const el = e.target, k = el.dataset.ui
   if (el.id === "who") { if (el.value === "+") { startBuild(false); location.hash = "setup"; } else { use(el.value); closed = false; catchUp(); if (view() === "setup") location.hash = "team"; else render(); } return; }
   if (!k) return; ui[k] = el.type === "checkbox" ? el.checked : typeof ui[k] === "number" ? +el.value : el.value; shown = 40; save();
   if (k === "q") $("#picks").innerHTML = picks(); else if (k === "lq") $("#list").innerHTML = list(); else render(); });
+document.addEventListener("change", e => { const el = e.target, g = el.dataset.min; if (!g) return; const i = +el.dataset.id, n = FPLMinutes.read(el.value), fix = {...store.mins[i]};
+  if (n === null) delete fix[g]; else fix[g] = n; setTimeout(() => setMins(i, fix)); });
 addEventListener("hashchange", () => { render(); scrollTo(0, 0); if (view() === "live") Live.start(); });
 const when = new Date(D.deadline), fmt = x => x.toLocaleString("en-GB", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
 $("#dl").innerHTML = `GW${G[0]} deadline <b>${fmt(when)}</b> your time. Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}.`;
