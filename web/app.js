@@ -311,7 +311,7 @@ async function ask(paths) { const out = [];
 const bad = x => !x || x.error, down = "FPL isn't answering right now. It often closes for a while around a deadline. Try again in a few minutes.";
 const squadOf = (d, price) => d.ids.map(i => ({player: i, pos: P.get(i).p, sell: price(i), captain: i === d.cap, vice: i === d.vice}));
 let note = "", busy = false, closed = false, again = 0;
-const lateBox = () => `<p class="hint" role="status" style="margin-top:10px"><span>This squad is from before the GW${base(store.active).gw} deadline, so your latest transfers are missing. ${busy ? "Getting the new one…" : closed ? "FPL is closed while it updates, often for an hour or more after a deadline. Your new squad will appear here once FPL opens." : "Your new squad will appear here once FPL shows it."}</span>${RELAY ? `<button data-act="refetch" style="white-space:nowrap" ${busy ? "disabled" : ""}>Try now</button>` : ""}</p>`;
+const lateBox = () => `<p class="hint" role="status" style="margin-top:10px"><span>This squad is from before the GW${base(store.active).gw} deadline, so your latest transfers are missing. ${busy ? "Getting the new one…" : closed ? "FPL is closed while it updates, often for an hour or more after a deadline. Your new squad will appear here once FPL opens." : "Your new squad will appear here once FPL shows it."}</span>${RELAY ? `<button data-act="refetch" style="flex:none;white-space:nowrap" ${busy ? "disabled" : ""}>Try now</button>` : ""}</p>`;
 /* after a deadline, keep asking for the new squad while the page is open */
 function catchUp() { clearTimeout(again); if (!RELAY || !late()) return; if (!document.hidden && !busy) fetchTeam(entryOf(store.active), true); again = setTimeout(catchUp, 3e5); }
 async function fetchTeam(text, quiet) {
