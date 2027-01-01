@@ -16,6 +16,13 @@ test("expected bonus shares places when scores are equal", () => {
   assert.equal(F.bonus({...fixture(1, "on", [[1, 30]]), minutes: 8}).size, 0);          // too early to say
   assert.equal(F.bonus(fixture(1, "done", [[1, 30]], [[1, 3]])).size, 0);       // FPL has added it already
 });
+test("FPL's own live bonus counts once and stays unconfirmed until the match is finished", () => {
+  const live = {10: el(10, 1, 90, 9, {bonus: [3, 3]})}, at = more => F.score(picks(), squad(live, [{...fixture(1, "done", [[10, 40]], [[10, 3]]), ...more}]));
+  const on = at({finished: false, finished_provisional: false}), over = at({finished: false}), sure = at({});
+  assert.deepEqual([on, over, sure].map(x => x.points), [38, 38, 38]); assert.deepEqual([on, over, sure].map(x => x.extra), [6, 6, 0]);
+  const said = x => F.events(x).filter(e => e.id === 10 && /bonus/.test(e.kind)).map(e => [e.kind, e.points]);
+  assert.deepEqual([said(on), said(over), said(sure)], [[], [["bonusmaybe", 6]], [["bonus", 6]]]);
+});
 test("captain, triple captain, bench boost and hits", () => {
   assert.equal(F.score(picks(), squad()).points, 24);
   assert.equal(F.score(picks("3xc", 4), squad()).points, 22);

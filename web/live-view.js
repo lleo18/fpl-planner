@@ -146,7 +146,7 @@ window.FPLLiveView = app => {
   function detail(id) {
     const p = V.me.rows.find(p => p.id === id); if (!p) return;
     const LABEL = {minutes: "Minutes", goals_scored: "Goals", assists: "Assists", clean_sheets: "Clean sheet", goals_conceded: "Goals conceded", own_goals: "Own goals", penalties_saved: "Penalties saved", penalties_missed: "Penalties missed", yellow_cards: "Yellow cards", red_cards: "Red cards", saves: "Saves", bonus: "Bonus", defensive_contribution: "Defensive actions"};
-    const rows = p.matches.map(m => `<h3>${match(m.f)}, ${clock(m.f)}</h3><table><thead><tr><th>What</th><th>How many</th><th>Points</th></tr></thead><tbody>${Object.entries(m.stats).map(([k, s]) => `<tr><td>${LABEL[k] || esc(k.replaceAll("_", " "))}</td><td>${s.value}</td><td>${s.points}</td></tr>`).join("")}${m.bonus ? `<tr><td>Expected bonus</td><td>–</td><td>${m.bonus}</td></tr>` : ""}</tbody></table>`).join("");
+    const rows = p.matches.map(m => `<h3>${match(m.f)}, ${clock(m.f)}</h3><table><thead><tr><th>What</th><th>How many</th><th>Points</th></tr></thead><tbody>${Object.entries(m.stats).map(([k, s]) => `<tr><td>${k === "bonus" && m.maybe ? "Expected bonus" : LABEL[k] || esc(k.replaceAll("_", " "))}</td><td>${s.value}</td><td>${s.points}</td></tr>`).join("")}${m.bonus ? `<tr><td>Expected bonus</td><td>–</td><td>${m.bonus}</td></tr>` : ""}</tbody></table>`).join("");
     const s = p.stats, xg = +s.expected_goals || 0, xa = +s.expected_assists || 0;
     app.dialog(`<div class="det"><button class="x" data-act="close">Close</button><h2>${name(id)}</h2><p class="muted">${p.points} points${p.mult > 1 ? `, ×${p.mult} with the armband: ${p.points * p.mult}` : !p.mult ? ", not counted for your team" : ""}${V.x?.[id] != null ? `. Predicted ${f1(V.x[id])}` : ""}</p>${rows || "<p>No match this gameweek.</p>"}<p class="muted small" style="margin-top:12px">Chances worth ${xg.toFixed(2)} goals and ${xa.toFixed(2)} assists. Bonus score ${s.bps ?? 0}.</p></div>`);
   }
@@ -166,7 +166,7 @@ window.FPLLiveView = app => {
       ${V.error ? `<p class="hint" role="status">FPL isn't answering right now. These numbers are from ${time(V.at)}.</p>` : ""}
       <div class="field-of-play">${[1, 2, 3, 4].map(t => `<div class="line">${xi.filter(p => p.type === t).map(card).join("")}</div>`).join("")}</div>
       <div class="bench"><div class="small" style="padding-left:6px">Bench${me.chip === "bboost" ? ", counted with bench boost" : ""}</div><div class="line">${me.rows.slice(11).map(card).join("")}</div></div>
-      <p class="small" style="margin-top:12px">${on ? "Updates every minute while matches are on." : over ? "All matches are finished." : "Updates by itself once matches start."} Last update ${time(V.at)}.${me.cost ? ` Your −${me.cost} for transfers is taken off.` : ""} FPL's points can lag behind the match, and bonus and substitutions are our estimate until FPL confirms them. Tap a player to see where the points come from.</p>
+      <p class="small" style="margin-top:12px">${on ? "Updates every minute while matches are on." : over ? "All matches are finished." : "Updates by itself once matches start."} Last update ${time(V.at)}.${me.cost ? ` Your −${me.cost} for transfers is taken off.` : ""} FPL's points can lag behind the match, and bonus and substitutions can change until FPL confirms them. Tap a player to see where the points come from.</p>
       </section><section class="right">${screen()}</section></div></div>`;
   }
   const go = n => { page = n; digits = ""; app.render(); };
