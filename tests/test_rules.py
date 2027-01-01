@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from fpl import minutes, myteam, optimise
+from fpl import minutes, myteam, optimise, run
 from fpl.model import availability, poisson
 
 DAY = pd.Timedelta(days=1)
@@ -126,3 +126,17 @@ def test_chance_to_play():
     regular, bench, doubt, banned = start[:4]
     assert regular > 0.85 and 0.75 > doubt > bench and bench < 0.05 and banned == 0
     assert start[7] > 0.3 and (play >= start).all()                                             # back from the ban
+
+
+def test_price_forecast():
+    element = lambda code, calibrating, *ahead: dict(
+        code=code, price_change_calibrating=calibrating, price_change_percent="12.5", price_change_locked_until=None,
+        price_change_projections=[dict(offset=i, projected_percent=str(x), likelihood=0) for i, x in enumerate(ahead)])
+    live = dict(elements=[element(1, False, 60, 90, 101.5), element(2, False, 0, 1, 2), element(3, True, 0, 0, 0)],
+                game_config=dict(settings=dict(price_change_deadlines=["a", "b", "c"])))
+    info, close = run.price_forecast(live)
+    assert info == dict(nights=["a", "b", "c"], paused=False)
+    assert close == {1: [12.5, [60, 90, 101.5], None]}
+    live["elements"] = live["elements"][2:]
+    assert run.price_forecast(live)[0]["paused"]                  # nobody has a forecast yet
+    assert run.price_forecast(None)[0]["paused"]                  # FPL isn't answering

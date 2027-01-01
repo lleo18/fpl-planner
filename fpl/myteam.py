@@ -58,7 +58,7 @@ def from_api(last_gw, elements):
     for p in picks["picks"]:
         e = elements[p["element"]]
         paid = bought.get(p["element"], (e["now_cost"] - e["cost_change_start"]) / 10)
-        squad.append(dict(player=e["code"], sell=selling_price(paid, e["now_cost"] / 10),
+        squad.append(dict(player=e["code"], paid=paid, sell=selling_price(paid, e["now_cost"] / 10),
                           captain=p["is_captain"], vice=p["is_vice_captain"]))
     return dict(gw=last_gw + 1, bank=picks["entry_history"]["bank"] / 10, chip=None,
                 free_transfers=free_transfers(history["current"], history["chips"], last_gw + 1),

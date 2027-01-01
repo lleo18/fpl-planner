@@ -7,3 +7,8 @@ Differential score = SUMX ( dim_player, [Predicted points] * ( 1 - dim_player[ow
 Actual points = SUM ( fact_match[points] )
 
 Average miss = AVERAGEX ( FILTER ( fact_model_test, fact_model_test[xmin] >= 30 ), ABS ( fact_model_test[xpts] - fact_model_test[points] ) )
+
+My points = SUMX ( fact_my_pick, fact_my_pick[points] * fact_my_pick[multiplier] ) - SUM ( fact_my_gameweek[hit] )
+My predicted points = SUMX ( fact_my_pick, fact_my_pick[predicted] * fact_my_pick[multiplier] )
+Against prediction = SUMX ( FILTER ( fact_my_pick, NOT ISBLANK ( fact_my_pick[predicted] ) ), ( fact_my_pick[points] - fact_my_pick[predicted] ) * fact_my_pick[multiplier] )
+Bench points = CALCULATE ( SUM ( fact_my_pick[points] ), fact_my_pick[multiplier] = 0 )
