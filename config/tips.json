@@ -1,11 +1,11 @@
 {
  "gw": 19,
- "updated": "2026-12-31T18:31:24Z",
+ "updated": "2027-01-01T17:31:42Z",
  "brief": [
-  "Captaincy is split: Let's Talk FPL and FPL Raptor pick Wirtz, FPL Harry and the official Scout pick Haaland.",
-  "Gibbs-White is a popular pick, with Fulham and Hull at home in the next two gameweeks.",
-  "João Pedro divides opinion. FPL Harry would buy him, Let's Talk FPL prefers Thiago this week.",
-  "Evanilson and Tavernier are tipped as sells after six blanks in a row. Let's Talk FPL would also sell Palmer."
+  "Captaincy is between Wirtz and Haaland. Wirtz leads Fantasy Football Scout's poll with almost a third of the votes, and Haaland has 22%.",
+  "Van Dijk is very unlikely to play against Coventry. Gakpo has a chance, and Barcola had cramp rather than an injury.",
+  "Jacquet, Gibbs-White and João Pedro are among the most popular buys in this week's videos.",
+  "Evanilson, Tavernier and Palmer are the players tipped most often as sells."
  ],
  "tips": [
   {
@@ -385,6 +385,15 @@
    "date": "2026-12-30",
    "url": "https://www.youtube.com/watch?v=7iJLXzJm46U",
    "text": "Projected to outscore Haaland over the next two, with Fulham and Hull at home."
+  },
+  {
+   "player": 494595,
+   "name": "Wirtz",
+   "kind": "captain",
+   "who": "Fantasy Football Scout poll",
+   "date": "2027-01-01",
+   "url": "https://www.fantasyfootballscout.co.uk/2027/01/01/who-is-the-best-captain-for-fpl-gameweek-19-4",
+   "text": "Top of the site's captain poll with just under a third of the votes."
   }
  ],
  "news": [
@@ -397,6 +406,46 @@
    "url": "https://www.fantasyfootballscout.co.uk/2026/12/31/fpl-gameweek-19-team-news-thursdays-live-injury-updates",
    "via": "Fantasy Football Scout",
    "date": "2026-12-31"
+  },
+  {
+   "player": 97032,
+   "name": "Van Dijk",
+   "sure": "manager",
+   "who": "Andoni Iraola (Liverpool)",
+   "text": "Very unlikely to play against Coventry. He hasn't trained properly yet after his knee injury.",
+   "url": "https://liverpoolfc.com/news/lfc-injury-update-barcola-gakpo-munoz-van-dijk-more",
+   "via": "Liverpool FC",
+   "date": "2027-01-01"
+  },
+  {
+   "player": 243298,
+   "name": "Gakpo",
+   "sure": "manager",
+   "who": "Andoni Iraola (Liverpool)",
+   "text": "Has a chance of playing, but it isn't certain.",
+   "url": "https://liverpoolfc.com/news/lfc-injury-update-barcola-gakpo-munoz-van-dijk-more",
+   "via": "Liverpool FC",
+   "date": "2027-01-01"
+  },
+  {
+   "player": 482616,
+   "name": "Barcola",
+   "sure": "manager",
+   "who": "Andoni Iraola (Liverpool)",
+   "text": "Went off with calf cramp at Villa. Hoped not to be an injury.",
+   "url": "https://liverpoolfc.com/news/lfc-injury-update-barcola-gakpo-munoz-van-dijk-more",
+   "via": "Liverpool FC",
+   "date": "2027-01-01"
+  },
+  {
+   "player": 430871,
+   "name": "Cunha",
+   "sure": "manager",
+   "who": "Mauricio Pochettino (Man Utd)",
+   "text": "Back in individual training, but may not be ready.",
+   "url": "https://www.fantasyfootballscout.co.uk/2027/01/01/fpl-gameweek-19-team-news-fridays-live-injury-updates",
+   "via": "Fantasy Football Scout",
+   "date": "2027-01-01"
   },
   {
    "player": 60307,
@@ -519,41 +568,11 @@
    "date": "2026-12-29"
   },
   {
-   "player": 97032,
-   "name": "Van Dijk",
-   "sure": "reported",
-   "who": "Injury round-up",
-   "text": "Doubtful for Coventry at home.",
-   "url": "https://sports.yahoo.com/fantasy/articles/fpl-gameweek-19-injury-tracker-161148911.html",
-   "via": "Yahoo Sports",
-   "date": "2026-12-31"
-  },
-  {
    "player": 223340,
    "name": "Saka",
    "sure": "reported",
    "who": "Injury round-up",
    "text": "Doubtful, with a return targeted for the end of the week. FPL gives him no chance of playing in GW19.",
-   "url": "https://sports.yahoo.com/fantasy/articles/fpl-gameweek-19-injury-tracker-161148911.html",
-   "via": "Yahoo Sports",
-   "date": "2026-12-31"
-  },
-  {
-   "player": 430871,
-   "name": "Cunha",
-   "sure": "reported",
-   "who": "Injury round-up",
-   "text": "Doubtful after illness and a minor injury.",
-   "url": "https://sports.yahoo.com/fantasy/articles/fpl-gameweek-19-injury-tracker-161148911.html",
-   "via": "Yahoo Sports",
-   "date": "2026-12-31"
-  },
-  {
-   "player": 243298,
-   "name": "Gakpo",
-   "sure": "reported",
-   "who": "Injury round-up",
-   "text": "Doubtful through illness.",
    "url": "https://sports.yahoo.com/fantasy/articles/fpl-gameweek-19-injury-tracker-161148911.html",
    "via": "Yahoo Sports",
    "date": "2026-12-31"
