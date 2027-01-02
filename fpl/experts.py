@@ -6,6 +6,7 @@
   Official FPL API   the 50 highest-ranked managers' squads, public after each deadline
 """
 import json
+import re
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -86,6 +87,14 @@ def videos(each=6):
         except (OSError, ET.ParseError) as error:
             print(f"     No videos from {channel}: {error}")
     return sorted(found, key=lambda v: v["date"], reverse=True)
+
+
+def current(found, gw, since=None):
+    """Leave out videos made for an earlier gameweek: from before its deadline (since), or with only its number in the title."""
+    def old(video):
+        named = [int(n) for n in re.findall(r"\b(?:GW|gameweek)\s*(\d{1,2})\b", video["title"], re.I)]
+        return named and max(named) < gw or since is not None and video["date"] < since.strftime("%Y-%m-%d")
+    return [v for v in found if not old(v)]
 
 
 def shown(found, limit=10, each=2):

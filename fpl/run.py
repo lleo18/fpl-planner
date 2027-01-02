@@ -114,7 +114,7 @@ def main():
     print("     Collecting expert tips")
     seen = experts.videos()
     people = list(zip(pool.player, pool.name.fillna(""), pool.full_name, pool.team.map(teams.name)))
-    expert = dict(tips=tips, videos=experts.shown(seen),
+    expert = dict(tips=tips, videos=experts.shown(experts.current(seen, next_gw, deadlines.get(next_gw - 1))),
                   spoken=videos.tips(seen, next_gw, people, set(pool.player[pool.chance <= 25])),
                   top=experts.top_managers(next_gw - 1, elements))
 
@@ -124,7 +124,7 @@ def main():
     write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, test, fix, strength)
     write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals)
     write_alerts(live, deadlines, now)
-    weeks_done = saved.history(matches, pool, next_gw)
+    weeks_done = saved.history(matches, pool, next_gw, fix)
     saved.write_web(weeks_done)
     if not os.environ.get("GITHUB_ACTIONS"):                # the website doesn't need your Power BI tables
         for name, table in zip(("fact_my_pick", "fact_my_gameweek"), season.tables(weeks_done, pool)):
