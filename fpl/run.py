@@ -83,17 +83,18 @@ def main():
     moves, rivals = None, {}
     if team:
         squad = [p["player"] for p in team["squad"]]
+        crowd = optimise.popular({r.player: r.owned for r in pool.itertuples()})
         triple = next_gw if team.get("chip") == "triple captain" and team["gw"] == next_gw else None
         moves = optimise.plan(
             info, points, gws[:5], squad, {p["player"]: p["sell"] for p in team["squad"]},
             team["bank"], team["free_transfers"],
-            triple_gw=triple)
+            triple_gw=triple, extra=crowd)
         stay = optimise.plan(info, points, gws[:5], squad, {}, team["bank"],
                              team["free_transfers"], triple_gw=triple, max_moves=0)
         if moves and moves[0]["buy"]:        # how close is the call? saving the transfer, and the best other idea
             again = lambda **kw: optimise.plan(
                 info, points, gws[:5], squad, {p["player"]: p["sell"] for p in team["squad"]},
-                team["bank"], team["free_transfers"], triple_gw=triple, **kw)
+                team["bank"], team["free_transfers"], triple_gw=triple, extra=crowd, **kw)
             gap = lambda a, b: dict(behind=round(a[0]["score"] - b[0]["score"], 1), out=b[0]["out"], buy=b[0]["buy"])
             wait, other = again(wait=True), again(avoid=moves[0]["buy"])
             if wait and gap(moves, wait)["behind"] < S.WORTH_IT:      # too little to spend a transfer on

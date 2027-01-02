@@ -45,6 +45,8 @@ deadline, and until it opens the page keeps the last squad and says so. Before t
 `web/plan.js` keeps transfers, line-up, captain and chip for each gameweek, and works out the squad, money and free
 transfers that follow. Tests in `tests/plan.test.js`. The front page (Home) shows the solver's advice. A transfer must add at least
 `WORTH_IT` points (`fpl/settings.py` and `web/planner-worker.js`), or the advice is to save it.
+The plan leans a little towards players many managers own (`CROWD` in `fpl/settings.py` and `web/teams.js`). Predictions, line-up
+and captain are not touched.
 
 ## Friends' teams and mini-leagues
 Anyone can open the online version and add their own team. Teams are saved only in that person's browser.

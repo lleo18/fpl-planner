@@ -3,10 +3,19 @@
 The solver picks squad, line-up, captain and transfers for every week at once,
 so it knows when saving a transfer is worth more than using it now.
 """
+import math
+
 import pulp
+
+from . import settings as S
 
 LIMIT = {"GKP": 2, "DEF": 5, "MID": 5, "FWD": 3}
 XI = {"GKP": (1, 1), "DEF": (3, 5), "MID": (2, 5), "FWD": (1, 3)}
+
+
+def popular(owned):
+    """Extra value a week of owning a player, from the share of managers who own him (percent)."""
+    return {p: S.CROWD * math.log10(max(float(x), 0) + 0.1) for p, x in owned.items() if x == x}
 
 
 def shortlist(players, points, gws, owned, per_pos=28):
@@ -21,10 +30,12 @@ def shortlist(players, points, gws, owned, per_pos=28):
 
 
 def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_moves=2,
-         bench=0.12, decay=0.92, keep_value=1.2, seconds=40, wait=False, avoid=()):
+         bench=0.12, decay=0.92, keep_value=1.2, seconds=40, wait=False, avoid=(),
+         extra=None):
     """players: id -> pos, team, price. points: id -> {gw: expected points}.
 
     wait: make no transfer in the first gameweek. avoid: players not to buy in the first gameweek.
+    extra: id -> value a week of owning the player on top of his points, see popular().
     The first row's "score" is the plan's total worth, for comparing plans.
     """
     pool = shortlist(players, points, gws, squad)
@@ -38,12 +49,14 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
     get = {p: sell.get(p, price[p]) for p in pool}
 
     value = []
+    like = extra or {}
     for i, g in enumerate(gws):
         w = decay ** i
-        extra = 2 if g == triple_gw else 1
+        armband = 2 if g == triple_gw else 1
         for p in pool:
             x = points[p].get(g, 0)
-            value.append(w * x * (xi[p][g] + extra * cap[p][g] + bench * (own[p][g] - xi[p][g])))
+            value.append(w * x * (xi[p][g] + armband * cap[p][g] + bench * (own[p][g] - xi[p][g])))
+            value.append(w * like.get(p, 0) * own[p][g])
         value.append(-4 * w * hits[g])
     value.append(keep_value * saved[gws[-1] + 1])
     pr += pulp.lpSum(value)
