@@ -9,13 +9,13 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from . import backtest, experts, history, minutes, model, myteam, optimise, saved, season, sources, videos
+from . import backtest, experts, history, minutes, model, myteam, optimise, saved, season, sources, trees, videos
 from . import settings as S
 
 PARTS = {"pts_minutes": "minutes", "pts_goals": "goals", "pts_assists": "assists",
          "pts_cs": "clean sheet", "pts_conceded": "goals conceded", "pts_saves": "saves",
          "pts_defcon": "defensive actions", "pts_bonus": "bonus", "pts_cards": "cards",
-         "pts_record": "opponent record"}
+         "pts_record": "opponent record", "pts_learned": "learned correction"}
 
 
 def player_pool(snaps, matches, live):
@@ -28,7 +28,8 @@ def player_pool(snaps, matches, live):
         "pos": s.pos, "price": s.now_cost, "owned": s.selected_by_percent, "status": s.status,
         "chance": s.chance_of_playing_next_round, "news": s.news.fillna(""), "form": s.form,
         "total": s.total_points, "ppg": s.points_per_game, "season_minutes": s.minutes,
-        "season_xg": s.expected_goals, "season_xa": s.expected_assists})
+        "season_xg": s.expected_goals, "season_xa": s.expected_assists, "fpl": s.ep_next, "tin": s.transfers_in_event,
+        "tout": s.transfers_out_event, "pen": s.penalties_order, "corner": s.corners_and_indirect_freekicks_order})
     # season totals: the snapshot holds single-gameweek values for these
     season = matches[matches.season == S.SEASON].groupby("player")
     for col, stat in (("season_minutes", "minutes"), ("season_xg", "xg"), ("season_xa", "xa"), ("total", "points")):
@@ -38,8 +39,11 @@ def player_pool(snaps, matches, live):
     if live:
         e = pd.DataFrame(live["elements"]).set_index("code")
         for col, key in (("status", "status"), ("news", "news"), ("team", "team_code"),
-                         ("chance", "chance_of_playing_next_round")):
+                         ("chance", "chance_of_playing_next_round"), ("form", "form"), ("fpl", "ep_next"),
+                         ("tin", "transfers_in_event"), ("tout", "transfers_out_event"), ("pen", "penalties_order"),
+                         ("corner", "corners_and_indirect_freekicks_order")):
             pool[col] = pool.player.map(e[key]).where(pool.player.isin(e.index), pool[col])
+        pool["form"] = pd.to_numeric(pool.form)
         pool["price"] = pool.player.map(e.now_cost / 10).fillna(pool.price)
         pool["owned"] = pd.to_numeric(pool.player.map(e.selected_by_percent)).fillna(pool.owned)
     return pool.dropna(subset=["team"]).astype({"team": int}).reset_index(drop=True)
@@ -141,7 +145,7 @@ def write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, te
     side = lambda opp, home: opp.map(short) + np.where(home.astype(bool), " (H)", " (A)")
     p = pool.assign(club=pool.team.map(teams.name), in_my_team=pool.player.isin(mine).astype(int),
                     label=pool.name + " (" + pool.team.map(teams.short_name) + ")")
-    save(p.drop(columns="id").round(2), "dim_player")
+    save(p.drop(columns=["id", *(c for c in trees.CROWD if c != "form")]).round(2), "dim_player")
     save(pd.DataFrame({"gw": list(deadlines), "deadline_utc": [d.strftime("%Y-%m-%d %H:%M:%S")
                                                              for d in deadlines.values()]}), "dim_gameweek")
     pred = pred.assign(opponent=side(pred.opp, pred.is_home))

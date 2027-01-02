@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from fpl import minutes, myteam, optimise, run
+from fpl import minutes, myteam, optimise, run, trees
 from fpl.model import availability, poisson
 
 DAY = pd.Timedelta(days=1)
@@ -152,3 +152,16 @@ def test_price_forecast():
     live["elements"] = live["elements"][2:]
     assert run.price_forecast(live)[0]["paused"]                  # nobody has a forecast yet
     assert run.price_forecast(None)[0]["paused"]                  # FPL isn't answering
+
+
+def test_trees_follow_their_branches():
+    model = dict(columns=["a", "b"], trees=[[[0, 1], [1.5, 0.5], [1, -2], [-1, -3], [10, 1, 2]], [[0], [0.0], [-1], [-1], [5]]])
+    d = pd.DataFrame(dict(a=[1.0, 1.5, 2.0], b=[0.0, 1.0, np.nan]))
+    assert list(trees.value(model, d)) == [6, 7, 15]
+
+
+def test_lineups_need_no_crowd_columns_and_respect_bans():
+    d = pd.DataFrame({c: [0.0, 0.0] for c in minutes.FORM + minutes.NEWS}).assign(
+        player=[1, 2], pos="MID", ahead=0, barred=[False, True])
+    start, play = trees.lineups(d, pd.DataFrame(dict(player=[1, 2], owned=[5.0, 5.0])), 20)
+    assert 0 < start[0] <= play[0] < 1 and start[1] == play[1] == 0
