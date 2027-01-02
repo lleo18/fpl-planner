@@ -141,7 +141,7 @@ function priceBox(targets, always) {
   const buy = list([...ins, ...targets].filter(i => !orig.includes(i))).slice(0, 8).map(([p, f]) => row(p, f, f.dir > 0 ? `Costs ${money(p.c)} now.` : "Waiting could save £0.1m.")), late = warn(c);
   if (!always && !own.length && !buy.length) return "";
   const paused = !D.prices || D.prices.paused;
-  return `<div class="prices"><h3>Price changes</h3>${paused ? `<p class="muted small">FPL has no price forecast right now. It pauses while FPL recalibrates, and warnings return here when it is back.</p>` : `${own.length ? `<ul>${own.join("")}</ul>` : always ? `<p>None of your players is close to a change.</p>` : ""}${buy.length ? `<h3 style="margin-top:12px">${always ? "Players you might buy" : "Players you are trying"}</h3><ul>${buy.join("")}</ul>` : ""}${late ? `<p style="margin-top:8px">${late}</p>` : ""}<p class="muted small" style="margin-top:8px">From FPL's own forecast for the next three nights, as of ${fmt(new Date(D.updated))}. It can still change.</p>`}</div>`;
+  return `<div class="prices"><h3>Price changes</h3>${!D.prices?.nights?.length ? `<p class="muted small">FPL shows no price information right now.</p>` : `${own.length ? `<ul>${own.join("")}</ul>` : always ? `<p>None of your players is close to a change.</p>` : ""}${buy.length ? `<h3 style="margin-top:12px">${always ? "Players you might buy" : "Players you are trying"}</h3><ul>${buy.join("")}</ul>` : ""}${late ? `<p style="margin-top:8px">${late}</p>` : ""}<p class="muted small" style="margin-top:8px">${paused ? "FPL's forecast is paused, so this covers only the next night, from each player's progress so far," : "From FPL's own forecast for the next three nights,"} as of ${fmt(new Date(D.updated))}. It can still change.</p>`}</div>`;
 }
 
 /* ---------- my team ---------- */
@@ -316,7 +316,7 @@ function bigShirt(p, points) {
 /* news about your players, for the red box: injuries, doubts and price changes */
 function pressBox(w) {
   const doubt = w.all.filter(i => P.get(i).s !== "a").map(i => `${nm(i)}: ${esc(P.get(i).news || "may not play")}`), late = warn(w);
-  const change = D.prices?.paused ? [] : w.all.map(i => P.get(i)).map(p => [p, price(p)]).filter(x => x[1]).sort((a, b) => (+a[1].at || 9e15) - (+b[1].at || 9e15)).slice(0, 4).map(([p, f]) => f.at ? `${esc(p.n)} is expected to ${f.dir > 0 ? "rise" : "fall"} in price ${night(f.at)}.` : `${esc(p.n)} is close to a price ${f.dir > 0 ? "rise" : "fall"}.`);
+  const change = w.all.map(i => P.get(i)).map(p => [p, price(p)]).filter(x => x[1]).sort((a, b) => (+a[1].at || 9e15) - (+b[1].at || 9e15)).slice(0, 4).map(([p, f]) => f.at ? `${esc(p.n)} is expected to ${f.dir > 0 ? "rise" : "fall"} in price ${night(f.at)}.` : `${esc(p.n)} is close to a price ${f.dir > 0 ? "rise" : "fall"}.`);
   const list = [...(late ? [late] : []), ...doubt, ...change]; return list.length ? `<section class="press"><h2>Stop press</h2><ul>${list.map(x => `<li>${x}</li>`).join("")}</ul></section>` : "";
 }
 const man = (i, gw, cap, vice) => { const p = P.get(i); return `<button class="man" data-info="${i}">${shirt(p)}<span>${esc(p.n)}${i === cap ? ` <i aria-label="captain">C</i>` : i === vice ? ` <i aria-label="vice-captain">V</i>` : ""}</span><small>${(p.x[gw] || []).map(x => `${esc(x[1])} (${x[2] ? "H" : "A"})`).join(", ") || "no match"}</small><b>${f1(ptsOf(i, gw))}</b></button>`; };

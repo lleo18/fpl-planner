@@ -7,10 +7,10 @@ test("the first night over the line counts", () => {
   assert.deepEqual(f([80, 104, 130]), {dir: 1, at: new Date(info.nights[1])});
   assert.deepEqual(f([-101, -120, -130]), {dir: -1, at: new Date(info.nights[0])});
 });
-test("close, quiet and paused players", () => {
+test("close and quiet players, and a paused forecast", () => {
   assert.deepEqual(f([80, 88, 94.6]), {dir: 1, pct: 95});
   assert.equal(f([10, 40, 70]), null); assert.equal(P.forecast({c: 6}, info, now), null);
-  assert.equal(f([120, 120, 120], null, {...info, paused: true}), null);
+  assert.deepEqual(f([120], null, {...info, paused: true}), {dir: 1, at: new Date(info.nights[0])});      // progress so far is all there is
 });
 test("a locked price can't change before the lock ends", () => {
   assert.deepEqual(f([120, 125, 130], "2027-01-02T12:00:00Z"), {dir: 1, at: new Date(info.nights[1])});
