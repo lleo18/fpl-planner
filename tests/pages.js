@@ -41,6 +41,10 @@ async function main(only) {
       return errors.length ? errors[0] : text.trim().length <= 40 ? "the page is empty" : odd ? `shows "${odd[0].trim()}"` : null;
     }
     const links = async () => await read("[...document.querySelectorAll('nav a[href^=\"#\"]')].map(a => a.hash.slice(1))") || [];
+    const first = await open(""); if (first) { console.log("BROKEN  the first visit: " + first); return 1; }
+    /* then with the site's own team, because most pages show little without one */
+    const team = await read("window.FPL?.team ? (document.querySelector('[data-act=site]')?.click(), 2) : 1"); await wait(200);
+    if (team === 2 && !await read("document.querySelector('#whobox')?.hidden === false")) { console.log("BROKEN  the team doesn't open"); return 1; }
     const pages = new Set(only.length ? only : ["week"]); let bad = 0;
     for (const p of pages) {      // pages found on the way are added to the end
       const why = await open(p); console.log(why ? `BROKEN  ${p}: ${why}` : `ok      ${p}`); if (why) bad++;
