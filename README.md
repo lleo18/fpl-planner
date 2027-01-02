@@ -50,8 +50,11 @@ deadline, and until it opens the page keeps the last squad and says so. Before t
 `web/plan.js` keeps transfers, line-up, captain and chip for each gameweek, and works out the squad, money and free
 transfers that follow. Tests in `tests/plan.test.js`. The front page (Home) shows the solver's advice. A transfer must add at least
 `WORTH_IT` points (`fpl/settings.py` and `web/planner-worker.js`), or the advice is to save it.
-The plan leans a little towards players many managers own (`CROWD` in `fpl/settings.py` and `web/teams.js`). Predictions, line-up
-and captain are not touched.
+The plan leans a little towards players many managers own (`CROWD` in `fpl/settings.py` and `web/teams.js`). A bench player
+gets only a part of it, about how often he is needed. Predictions, line-up and captain are not touched, and the points shown on Home leave it out.
+
+Home also says when to play each chip (`chipAdvice` in `web/plan.js`): in its best gameweek in sight, if it adds at least 12 points to the
+squad itself, or in the best one left near the end. There is no fixed calendar. Doubles count once FPL's fixtures show them.
 
 To replace a player, open the player and choose the transfer. On a phone the list of replacements covers the screen, and the back button
 closes it. The gameweeks counted can be changed there or above the pitch: it is the same setting.
@@ -113,7 +116,7 @@ Settings > Secrets and variables > Actions as `GEMINI_KEY`. Never put it in a fi
 - Predictions don't know line-ups, press conferences or a new manager's plans.
 - Opponents are rated on attack and defence, not by playing position: that was tested and didn't improve predictions.
 - Bonus points use past bonus, so this season's rule changes show up gradually.
-- The plan for your own team makes at most two transfers a gameweek. It plans around the chips you choose, but doesn't choose them.
+- The plan for your own team makes at most two transfers a gameweek. It plans around the chips you choose. Home advises on chips, but the plan leaves the choice to you.
 - Plans use today's prices for future gameweeks.
 
 ## Data

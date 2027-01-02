@@ -23,6 +23,8 @@ test("the last gameweek counts even when FPL's season list lags", () => {
 });
 test("owning a popular player is worth a little extra", () => {
   assert.ok(Math.abs(F.popular(10) - .3) < .01 && Math.abs(F.popular(.9)) < .001 && F.popular(50) > F.popular(5) && F.popular(undefined) < 0);
-  const player = like => ({id: 1, pos: "MID", team: "A", price: 5, sell: 5, x: [4], mine: true, like}), worth = p => +F.problem({players: [p], weeks: 1, bank: 0, free: 1}).match(/\+ (\S+) o0_0/)[1];
-  assert.ok(Math.abs(worth(player(.3)) - worth(player(0)) - .3) < 1e-4);
+  const player = (pos, like) => ({id: 1, pos, team: "A", price: 5, sell: 5, x: [4], mine: true, like}), read = (p, v) => +F.problem({players: [p], weeks: 1, bank: 0, free: 1}).match(new RegExp(`\\+ (\\S+) ${v}0_0`))[1];
+  const adds = (pos, v) => read(player(pos, .5), v) - read(player(pos, 0), v), near = (x, y) => assert.ok(Math.abs(x - y) < 1e-4, `${x} is not ${y}`);
+  near(adds("MID", "o"), .15); near(adds("GKP", "o"), .05);                        // on the bench: only as often as he is needed
+  near(adds("MID", "o") + adds("MID", "l"), .5); near(adds("GKP", "o") + adds("GKP", "l"), .5);      // in the eleven: all of it
 });

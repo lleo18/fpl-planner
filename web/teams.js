@@ -1,8 +1,9 @@
 "use strict";
 /* Turns FPL's answers into a team, and a team into a planning problem. No page code here, so it can be tested alone. */
 const FPLTeam = {
-  /* extra value a week of owning a player, from how many percent of managers own him (also in fpl/settings.py) */
-  CROWD: .3, popular: owned => FPLTeam.CROWD * Math.log10(Math.max(owned || 0, 0) + .1),
+  /* extra value a week of a starter, from how many percent of managers own him. On the bench he gets a part of it (BENCH),
+     about how often a bench player is needed. Both numbers are also in fpl/settings.py */
+  CROWD: .3, BENCH: {GKP: .1, DEF: .3, MID: .3, FWD: .3}, popular: owned => FPLTeam.CROWD * Math.log10(Math.max(owned || 0, 0) + .1),
 
   /* FPL gives you half of any price rise, rounded down to 0.1 */
   sellPrice(bought, now) { const b = Math.round(bought * 10), n = Math.round(now * 10); return (n > b ? b + Math.floor((n - b) / 2) : n) / 10; },
@@ -35,7 +36,7 @@ const FPLTeam = {
   },
 
   /* the same plan as fpl/optimise.py, written out for the HiGHS solver
-     players: [{id, pos, team, price, sell, x: [points per week], like: value of owning him, see popular(), mine, keep}]
+     players: [{id, pos, team, price, sell, x: [points per week], like: value of starting him, see popular(), mine, keep}]
      chips: the chip you play each week, or null. A free hit week is skipped here and solved alone, because its squad goes back. */
   problem({players, weeks, bank, free, chips = [], most = 2, wait = false, avoid = [], bench = .12, decay = .92, keepValue = 1.2}) {
     const n = x => (x < 0 ? "- " : "+ ") + Math.abs(x).toFixed(5) + " ", lim = {GKP: [2, 1, 1], DEF: [5, 3, 5], MID: [5, 2, 5], FWD: [3, 1, 3]};
@@ -45,8 +46,8 @@ const FPLTeam = {
     for (const g of W) {
       const w = decay ** g, extra = chips[g] === "3xc" ? 2 : 1, skip = chips[g] === "freehit", any = skip || chips[g] === "wildcard", sub = chips[g] === "bboost" ? 1 : bench;
       const limit = skip || (wait && !g) ? 0 : any ? 15 : most;
-      for (const i of idx) { const p = players[i], x = skip ? 0 : p.x[g] * w, mine = p.mine ? 1 : 0;
-        obj.push(n(x * (1 - sub)) + `l${i}_${g}`, n(x * extra) + `c${i}_${g}`, n(x * sub + (skip ? 0 : (p.like || 0) * w)) + `o${i}_${g}`);
+      for (const i of idx) { const p = players[i], x = skip ? 0 : p.x[g] * w, mine = p.mine ? 1 : 0, like = skip ? 0 : (p.like || 0) * w, need = chips[g] === "bboost" ? 1 : FPLTeam.BENCH[p.pos];
+        obj.push(n(x * (1 - sub) + like * (1 - need)) + `l${i}_${g}`, n(x * extra) + `c${i}_${g}`, n(x * sub + like * need) + `o${i}_${g}`);
         st.push(g ? `o${i}_${g} - o${i}_${g - 1} - b${i}_${g} + q${i}_${g} = 0` : `o${i}_0 - b${i}_0 + q${i}_0 = ${mine}`, `b${i}_${g} + q${i}_${g} <= 1`, `l${i}_${g} - o${i}_${g} <= 0`, `c${i}_${g} - l${i}_${g} <= 0`);
         bounds.push(`b${i}_${g} <= 1`, `q${i}_${g} <= 1`); if (p.keep) st.push(`o${i}_${g} = 1`); bin.push(`o${i}_${g}`, `l${i}_${g}`, `c${i}_${g}`); }
       obj.push(n(-4 * w) + `h${g}`);
@@ -66,20 +67,22 @@ const FPLTeam = {
   /* solve a plan. run: text of a problem -> the solver's answer */
   solve(run, input) {
     const {players, weeks, chips = []} = input, r = run(FPLTeam.problem(input)), plan = FPLTeam.weeks(r.Columns || {}, players, weeks); if (plan[0].xi.length !== 11 && chips[0] !== "freehit") return {status: r.Status};
-    let have = new Set(players.filter(p => p.mine).map(p => p.id));
+    let have = new Set(players.filter(p => p.mine).map(p => p.id)), liked = 0;
     for (let g = 0; g < weeks; g++) {
-      if (chips[g] !== "freehit") { plan[g].out.forEach(i => have.delete(i)); plan[g].buy.forEach(i => have.add(i)); continue; }
+      if (chips[g] !== "freehit") { plan[g].out.forEach(i => have.delete(i)); plan[g].buy.forEach(i => have.add(i));
+        for (const p of players) if (have.has(p.id)) liked += (p.like || 0) * (input.decay ?? .92) ** g * (chips[g] === "bboost" || plan[g].xi.includes(p.id) ? 1 : FPLTeam.BENCH[p.pos]);
+        continue; }
       const one = FPLTeam.weeks(run(FPLTeam.problem({players: players.map(p => ({...p, x: [p.x[g]], mine: have.has(p.id), keep: false, like: 0, sell: p.mine ? p.sell : p.price})), weeks: 1, bank: plan[g].bank, free: 1, chips: ["wildcard"], bench: .03, keepValue: 0})).Columns || {}, players, 1)[0];
       if (one.xi.length !== 11) return {status: "Infeasible"};
       plan[g] = {...one, hits: 0};
     }
-    return {status: r.Status, objective: r.ObjectiveValue, weeks: plan};
+    return {status: r.Status, objective: r.ObjectiveValue, points: r.ObjectiveValue - liked, weeks: plan};      // points: the same without popularity
   },
 
   /* what a wildcard or a free hit adds in each week it could be played: {wildcard: [[week, points], ...], freehit: ...} */
   chipWeeks(run, {compare, base, ...input}) {
     const {players, weeks} = input, out = {};
-    if (compare.includes("wildcard")) { const plain = FPLTeam.solve(run, input); out.wildcard = [...Array(Math.min(5, weeks)).keys()].map(g => [g, FPLTeam.solve(run, {...input, chips: [...Array(g).fill(null), "wildcard"]}).objective - plain.objective]).filter(x => x[1] === x[1]); }
+    if (compare.includes("wildcard")) { const plain = FPLTeam.solve(run, input); out.wildcard = [...Array(Math.min(5, weeks)).keys()].map(g => [g, FPLTeam.solve(run, {...input, chips: [...Array(g).fill(null), "wildcard"]}).points - plain.points]).filter(x => x[1] === x[1]); }
     if (compare.includes("freehit")) { const have = new Set(players.filter(p => p.mine).map(p => p.id)), bank = input.bank + players.filter(p => p.mine).reduce((a, p) => a + p.sell, 0); out.freehit = [];
       for (let g = 0; g < base.length; g++) { base[g].out.forEach(i => have.delete(i)); base[g].buy.forEach(i => have.add(i));
         const week = chips => FPLTeam.problem({players: players.map(p => ({...p, x: [p.x[g]], mine: have.has(p.id), keep: false, like: 0})), weeks: 1, bank: Math.max(0, bank - players.filter(p => have.has(p.id)).reduce((a, p) => a + p.sell, 0)), free: 1, chips, most: 0, bench: 0, keepValue: 0});

@@ -5,10 +5,10 @@ onmessage = async e => {
   try {
     const highs = await Module({locateFile: f => "vendor/" + f}), run = text => highs.solve(text, {output_flag: false, time_limit: 45, mip_rel_gap: 0.001});
     if (e.data.compare) return postMessage({status: "Optimal", chips: FPLTeam.chipWeeks(run, e.data)});
-    const r = FPLTeam.solve(run, e.data), first = r.weeks?.[0], rivals = {}, gap = x => ({behind: r.objective - x.objective, out: x.weeks[0].out, buy: x.weeks[0].buy});
+    const r = FPLTeam.solve(run, e.data), first = r.weeks?.[0], rivals = {}, gap = x => ({behind: r.objective - x.objective, pts: r.points - x.points, out: x.weeks[0].out, buy: x.weeks[0].buy});
     if (!first?.buy.length || ["wildcard", "freehit"].includes(e.data.chips?.[0])) return postMessage({...r, rivals});
     const wait = FPLTeam.solve(run, {...e.data, wait: true});
-    if (wait.weeks && gap(wait).behind < WORTH_IT) return postMessage({...wait, rivals: {skipped: {gain: Math.max(0, gap(wait).behind), out: first.out, buy: first.buy}}});
+    if (wait.weeks && gap(wait).behind < WORTH_IT) return postMessage({...wait, rivals: {skipped: {gain: Math.max(0, gap(wait).behind), pts: gap(wait).pts, out: first.out, buy: first.buy}}});
     if (wait.weeks) rivals.wait = gap(wait);
     postMessage({...r, rivals, more: true});
     const other = FPLTeam.solve(run, {...e.data, avoid: first.buy}); if (other.weeks) rivals.other = gap(other);
