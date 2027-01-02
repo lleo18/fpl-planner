@@ -40,16 +40,18 @@ def read(gw):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def history(matches, pool, next_gw):
+def history(matches, pool, next_gw, fix):
     """Every past gameweek: what was predicted and what each player got.
-    {gw: {saved: time or None, players: {FPL id: [predicted, points, minutes]}}}; points are None until known."""
+    {gw: {saved: time or None, players: {FPL id: [predicted, points, minutes]}}}; points are None until the
+    gameweek's last match is over, so that nobody is judged on half a gameweek."""
     ids = pool.set_index("player").id.astype(int).to_dict()
     real = matches[matches.season == S.SEASON].groupby(["gw", "player"])[["points", "minutes"]].sum()
+    left = set(fix.gw[~fix.done]) & {next_gw - 1}          # an older one is settled, even if a match was moved away
     out = {}
     for gw in range(1, next_gw):
         kept = read(gw)
         x = {int(e): v[0] for e, v in kept["players"].items()} if kept else {}
-        now = real.loc[gw] if gw in real.index.get_level_values(0) else pd.DataFrame(columns=["points", "minutes"])
+        now = real.loc[gw] if gw in real.index.get_level_values(0) and gw not in left else pd.DataFrame(columns=["points", "minutes"])
         got = {ids[p]: (int(r.points), int(r.minutes)) for p, r in now.iterrows() if p in ids}
         out[gw] = dict(saved=kept["saved"] if kept else None, predicted=bool(x),
                        players={e: [x.get(e), *got.get(e, (None, None))] for e in sorted(set(x) | set(got))})

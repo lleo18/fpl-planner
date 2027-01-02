@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fpl import experts
 
 TIP = dict(player=1, kind="buy", who="A", date="2026-12-31", url="https://a.b", text="Why")
@@ -28,3 +30,9 @@ def test_top_managers_counts(monkeypatch):
     monkeypatch.setattr(experts, "api", replies.get)
     top = experts.top_managers(18, {5: {"code": 50}, 6: {"code": 60}})
     assert top["players"] == [[50, 1, 1, 0], [60, 1, 0, 1]]
+
+
+def test_videos_for_an_earlier_gameweek_are_left_out():
+    video = lambda title, date="2027-01-02": dict(title=title, date=date)
+    found = [video("FPL GW19 Final Thoughts"), video("Gameweek 20 picks"), video("My team"), video("Best GW20 team", "2026-12-30"), video("GW19 review, GW20 plans")]
+    assert [v["title"] for v in experts.current(found, 20, datetime(2027, 1, 1))] == ["Gameweek 20 picks", "My team", "GW19 review, GW20 plans"]

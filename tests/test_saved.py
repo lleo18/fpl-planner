@@ -21,7 +21,16 @@ def test_double_gameweek_is_added_up_and_only_next_gameweek_kept(tmp_path, monke
 def test_a_missing_gameweek_is_left_empty_and_never_recalculated(monkeypatch):
     monkeypatch.setattr(saved, "read", lambda gw: dict(saved="then", players={"1": [5.5, 90]}) if gw == 2 else None)
     matches = pd.DataFrame({"season": S.SEASON, "gw": [1, 2], "player": [111, 111], "points": [2, 7], "minutes": [90, 80]})
-    w = saved.history(matches, POOL, 4)
+    w = saved.history(matches, POOL, 4, pd.DataFrame({"gw": [1, 2, 3], "done": [True, True, False]}))
     assert w[1] == dict(saved=None, predicted=False, players={1: [None, 2, 90]})
     assert w[2]["players"][1] == [5.5, 7, 80] and w[2]["saved"] == "then"
     assert w[3] == dict(saved=None, predicted=False, players={})
+
+
+def test_an_unfinished_gameweek_has_no_points_yet(monkeypatch):
+    monkeypatch.setattr(saved, "read", lambda gw: dict(saved="then", players={"1": [5.5, 90]}))
+    matches = pd.DataFrame({"season": S.SEASON, "gw": [1, 2], "player": [111, 111], "points": [2, 7], "minutes": [90, 80]})
+    fix = pd.DataFrame({"gw": [1, 1, 2, 2], "done": [True, False, True, False]})          # one match of gameweek 1 was moved away
+    w = saved.history(matches, POOL, 3, fix)
+    assert w[1]["players"][1] == [5.5, 2, 90] and w[2]["players"][1] == [5.5, None, None]
+    assert saved.history(matches, POOL, 3, fix.assign(done=True))[2]["players"][1] == [5.5, 7, 80]
