@@ -181,21 +181,36 @@ function teamView() {
    <div class="bench"><div class="small" style="padding-left:6px">Bench${c.chip === "bboost" ? ", counted with bench boost" : ""}</div><div class="line">${c.ids.slice(11).map(i => card(i, "", gws)).join("")}</div></div>
    <div class="row" style="margin-top:12px"><button data-act="best" ${best - total < 0.05 ? "disabled" : ""}>Pick best line-up${best - total >= 0.05 ? ` (+${f1(best - total)})` : ""}</button><button data-act="undo" ${undo.length ? "" : "disabled"}>Undo</button><button data-act="reset" ${planned() || Object.values(draft.w).some(w => w.line) ? "" : "disabled"}>Clear the whole plan</button>${c.gw === G[0] && c.moves.length && c.chip !== "freehit" && c.bank > -.05 ? `<button data-act="keepreal">I made these transfers</button>` : ""}<button data-act="edit">Edit squad, bank and transfers</button></div>
    <p class="small" style="margin-top:12px">Choose a gameweek at the top, then tap a player for details, captaincy or a transfer. A transfer carries on into the gameweeks after it, and later line-ups are picked for you until you change them. This is a sandbox: nothing here changes your real FPL team. Squad from ${esc(T.source)}. FPL shows a squad only after each deadline, so if you have made transfers since, try them here and press “I made these transfers”.</p>
-  </section><section class="right"><h2>${s && !swapping ? "Replace " + esc(s.n) : "Player picker"}</h2>
-   <div class="filters">${posBtns("pos")}
-    <label class="field">Sort by<select id="sort" data-ui="sort">${opts([["pts", `Predicted, ${n} GW${n > 1 ? "s" : ""}`], ["val", "Points per £m"], ["dif", "Differential score"], ["haul", "Chance of a 10+ score"], ["c", "Price"]], ui.sort)}</select></label>
+  </section>${picker()}</div></div>`;
+}
+/* The list of players to buy. While you replace someone it covers the whole screen on a phone, see .choosing in index.html. */
+const choosing = () => !!(T && sel && !swapping && view() === "team");
+function picker() {
+  const gws = span(), n = gws.length, s = choosing() && P.get(sel), c = cur(), i = G.indexOf(ui.from), top = s && c.bank + c.worth(s.id);
+  return `<section class="right${s ? " choosing" : ""}"><div class="pane"><div class="top"><h2>${s ? "Replace " + esc(s.n) : "Player picker"}</h2>${s ? `<button data-act="cancel" id="back">Cancel</button>` : ""}</div>
+   ${s ? `<p class="muted small">${top > 0 ? `You can spend up to ${money(top)}` : "There is no money for anyone"} in GW${c.gw}.</p>` : ""}
+   <div class="filters">${s ? "" : posBtns("pos")}
+    <label class="field">Gameweeks<select id="weeks2" data-ui="weeks">${opts(G.slice(i).map((g, k) => [k + 1, `GW${ui.from}${k ? "–" + g : ""}`]), n)}</select></label>
+    <label class="field">Sort by<select id="sort" data-ui="sort">${opts([["pts", "Predicted points"], ["val", "Points per £m"], ["dif", "Differential score"], ["haul", "Chance of a 10+ score"], ["c", "Price"]], ui.sort)}</select></label>
     <label class="field">Price<select id="max" data-ui="max">${opts(prices, ui.max)}</select></label>
-    <label class="field">Search<input type="search" id="q" data-ui="q" value="${esc(ui.q)}" placeholder="Player or club"></label>
-    <label class="row"><input type="checkbox" id="afford" data-ui="afford" style="min-height:22px;width:22px" ${ui.afford ? "checked" : ""}>Affordable only</label></div>
-   <div id="picks">${picks()}</div></section></div></div>`;
+    <label class="field find">Search<input type="search" id="q" data-ui="q" value="${esc(ui.q)}" placeholder="Player or club"></label>
+    ${s ? "" : `<label class="row"><input type="checkbox" id="afford" data-ui="afford" style="min-height:22px;width:22px" ${ui.afford ? "checked" : ""}>Affordable only</label>`}</div>
+   <div id="picks">${picks()}</div></div></section>`;
 }
 const sorter = (k, gws) => ({pts: p => sum(p, gws), val: p => sum(p, gws) / p.c, dif: p => sum(p, gws) * (1 - p.o / 100), haul: p => haul(p, gws), c: p => p.c, o: p => p.o, tot: p => p.tot}[k]);
+const pickRow = (p, gws, cost, own) => { const tag = own ? "div" : "button"; return `<${tag} class="pick${own ? " own" : ""}"${own ? "" : ` data-pick="${p.id}"`}><span><b>${p.s !== "a" ? "⚠ " : ""}${esc(p.n)}</b><small>${esc(p.t)} · ${own || `${p.p} · ${f1(p.o)}% ${trend(p)}`}</small></span><span class="num">${f1(cost)}</span>${cells(p, gws)}<span class="num">${f1(sum(p, gws))}</span></${tag}>`; };
 function picks() {
   const gws = span(), s = !swapping && sel && P.get(sel), q = plain(ui.q), key = sorter(ui.sort, gws), c = cur(), bank = c.bank;
   const pos = s ? s.p : ui.pos, room = s ? bank + c.worth(s.id) : bank + Math.max(...c.all.filter(i => pos === "ALL" || P.get(i).p === pos).map(c.worth));
   const list = D.players.filter(p => p.s !== "u" && (pos === "ALL" || p.p === pos) && p.c <= ui.max && p.key.includes(q) && !c.all.includes(p.id) && (!(ui.afford || s) || c.worth(p.id) <= room + 1e-6)).sort((a, b) => key(b) - key(a)).slice(0, 30);
-  return `<div class="pick small muted" style="border:0"><span>Player</span><span class="num small">£m</span><span style="text-align:center">GW${gws[0]}${gws.length > 1 ? "–" + gws.at(-1) : ""}</span><span style="text-align:right">Total</span></div>${gws.length < Math.min(ui.weeks, G.length) ? `<p class="small muted">Predictions end at GW${G.at(-1)}.</p>` : ""}` + (list.map(p => `<button class="pick" data-pick="${p.id}"><span><b>${p.s !== "a" ? "⚠ " : ""}${esc(p.n)}</b><small>${esc(p.t)} · ${p.p} · ${f1(p.o)}% ${trend(p)}</small></span><span class="num">${f1(p.c)}</span>${cells(p, gws)}<span class="num">${f1(sum(p, gws))}</span></button>`).join("") || `<p>No player fits these filters.</p>`);
+  return `<div class="pick head small muted" style="border:0"><span>Player</span><span class="num small">£m</span><span style="text-align:center">GW${gws[0]}${gws.length > 1 ? "–" + gws.at(-1) : ""}</span><span style="text-align:right">Total</span></div>${gws.length < Math.min(ui.weeks, G.length) ? `<p class="small muted">Predictions end at GW${G.at(-1)}.</p>` : ""}${s ? pickRow(s, gws, c.worth(s.id), "now in your squad") : ""}` + (list.map(p => pickRow(p, gws, p.c)).join("") || `<p>No player fits these filters.</p>`);
 }
+/* on a phone the list covers the page, so the phone's own back button should close it */
+const narrow = matchMedia("(max-width:900px)"); let leaving = false;
+function backButton() { const open = choosing() && narrow.matches;
+  if (open && !history.state?.pick) { history.pushState({pick: 1}, ""); $("#back").focus({preventScroll: true}); }
+  else if (!open && history.state?.pick && !leaving) { leaving = true; history.back(); } }
+addEventListener("popstate", () => { leaving = false; if (!history.state?.pick && choosing() && narrow.matches) { sel = null; render(); } });
 
 /* ---------- transfers ---------- */
 function suggest() {
@@ -353,19 +368,19 @@ function chipsPanel(S, gws) {
 /* ---------- players ---------- */
 const range = () => G.filter(g => g >= Math.min(ui.a, ui.b) && g <= Math.max(ui.a, ui.b));
 function playersView() {
-  return `<div class="wrap" style="padding-top:24px"><h2>Predictions</h2><div class="filters">
-   <label class="field">Search<input type="search" id="lq" data-ui="lq" value="${esc(ui.lq)}" placeholder="Player or club"></label>${posBtns("lpos")}
+  return `<div class="wrap" style="padding-top:24px"><h2>Predictions</h2><div class="filters many">
+   <label class="field find">Search<input type="search" id="lq" data-ui="lq" value="${esc(ui.lq)}" placeholder="Player or club"></label>${posBtns("lpos")}
    <label class="field">From<select id="a" data-ui="a">${opts(G.map(g => [g, "GW" + g]), ui.a)}</select></label><label class="field">To<select id="b" data-ui="b">${opts(G.map(g => [g, "GW" + g]), ui.b)}</select></label>
    <label class="field">Price<select id="lmax" data-ui="lmax">${opts(prices, ui.lmax)}</select></label><label class="field">Ownership<select id="lown" data-ui="lown">${opts(owns, ui.lown)}</select></label>
    <label class="field">Sort by<select id="lsort" data-ui="lsort">${opts([["pts", "Predicted points"], ["val", "Points per £m"], ["dif", "Differential score"], ["haul", "Chance of a 10+ score"], ["o", "Ownership"], ["c", "Price"], ["tot", "Points so far"]], ui.lsort)}</select></label></div>
-   <p class="muted small">Differential score is predicted points × the share of managers who don't own the player. Minutes are what the model expects on average, including the chance of not playing. To correct a player's minutes, open the player. The 10+ chance is for at least one such score in the gameweeks shown.</p>
+   <details class="small muted" style="margin-bottom:12px"><summary style="cursor:pointer;padding:6px 0">What the numbers mean</summary><p style="max-width:90ch">Differential score is predicted points × the share of managers who don't own the player. Minutes are what the model expects on average, including the chance of not playing. To correct a player's minutes, open the player. The 10+ chance is for at least one such score in the gameweeks shown.</p></details>
    ${ownMins()}
    <div id="list">${list()}</div></div>${tray()}`;
 }
 function list() {
   const gws = range(), q = plain(ui.lq), key = sorter(ui.lsort, gws);
   const all = D.players.filter(p => p.s !== "u" && (ui.lpos === "ALL" || p.p === ui.lpos) && p.c <= ui.lmax && p.o <= ui.lown && p.key.includes(q)).sort((a, b) => key(b) - key(a));
-  return `<div class="scroll"><table class="tbl"><thead><tr><th>Player</th><th>Price</th><th>Owned</th><th class="hide-s">So far</th><th>Predicted</th><th>10+ chance</th>${gws.map(g => `<th style="text-align:center">GW${g}</th>`).join("")}<th>Compare</th></tr></thead><tbody>${all.slice(0, shown).map(p => `<tr><td><button class="link" data-info="${p.id}">${p.s !== "a" ? "⚠ " : ""}${esc(p.n)}<small>${esc(p.t)} · ${p.p} ${diff(p)}</small></button></td><td>${f1(p.c)}</td><td>${f1(p.o)}%</td><td class="hide-s">${p.tot}</td><td class="big">${f1(sum(p, gws))}</td><td>${pct(haul(p, gws))}</td>${gws.map(g => `<td class="h">${cell(p, g, 1)}</td>`).join("")}<td><input type="checkbox" id="c${p.id}" data-cmp="${p.id}" aria-label="Compare ${esc(p.n)}" style="width:24px;min-height:24px" ${ui.cmp.includes(p.id) ? "checked" : ""}></td></tr>`).join("")}</tbody></table></div>${all.length ? "" : "<p>No player fits these filters.</p>"}${all.length > shown ? `<button data-act="more" style="margin-top:14px">Show more (${all.length - shown} left)</button>` : ""}`;
+  return `<div class="scroll"><table class="tbl stack" style="--w:${gws.length > 5 ? Math.ceil(gws.length / 2) : gws.length}"><thead><tr><th>Player</th><th>Price</th><th>Owned</th><th class="hide-s">So far</th><th>Predicted</th><th>10+ chance</th>${gws.map(g => `<th style="text-align:center">GW${g}</th>`).join("")}<th>Compare</th></tr></thead><tbody>${all.slice(0, shown).map(p => `<tr><td><button class="link" data-info="${p.id}">${p.s !== "a" ? "⚠ " : ""}${esc(p.n)}<small>${esc(p.t)} · ${p.p} ${diff(p)}</small></button></td><td data-l="Price">${f1(p.c)}</td><td data-l="Owned">${f1(p.o)}%</td><td class="hide-s">${p.tot}</td><td class="big">${f1(sum(p, gws))}</td><td data-l="10+ chance">${pct(haul(p, gws))}</td>${gws.map(g => `<td class="h" data-l="GW${g}">${cell(p, g, 1)}</td>`).join("")}<td><input type="checkbox" id="c${p.id}" data-cmp="${p.id}" aria-label="Compare ${esc(p.n)}" style="width:24px;min-height:24px" ${ui.cmp.includes(p.id) ? "checked" : ""}></td></tr>`).join("")}</tbody></table></div>${all.length ? "" : "<p>No player fits these filters.</p>"}${all.length > shown ? `<button data-act="more" style="margin-top:14px">Show more (${all.length - shown} left)</button>` : ""}`;
 }
 const tray = () => ui.cmp.length ? `<div class="cmp"><div class="wrap"><span>${ui.cmp.map(i => esc(P.get(i).n)).join(", ")}</span><button data-act="compare" ${ui.cmp.length < 2 ? "disabled" : ""}>${ui.cmp.length < 2 ? "Pick one more" : "Compare"}</button><button data-act="clearcmp">Clear</button></div></div>` : "";
 const partSum = (p, gws) => D.parts.map((_, i) => gws.reduce((a, g) => a + (p.x[g] || []).reduce((b, x) => b + x[5 + i], 0), 0));
@@ -438,13 +453,13 @@ function opponents() {
   const word = x => x > 0 ? `${x}% more` : x < 0 ? `${-x}% fewer` : "average", rel = x => Math.round((x - 1) * 100);
   const good = ([a, d]) => { const att = d >= 1.05, def = a <= .95; return att && def ? "attackers and defenders" : att ? "attackers" : def ? "defenders" : a >= 1.05 && d <= .95 ? "avoid" : "neither in particular"; };
   return `<h2 style="margin-top:44px">Who each club is good to face for</h2><p class="muted" style="max-width:68ch">Attack and defence are rated separately from chances and goals, with recent matches counting more. Your attackers want an opponent who concedes a lot; your defenders and keeper want one who scores little.</p>
-   <div class="scroll"><table class="tbl" style="margin-top:10px;max-width:860px"><thead><tr><th>Opponent</th><th>Goals they concede</th><th>Goals they score</th><th>Good to face for</th></tr></thead><tbody>${Object.entries(D.strength).sort((a, b) => b[1][1] - a[1][1]).map(([t, s]) => `<tr><td style="font:600 16px Archivo,sans-serif">${esc(D.teams[t])}</td><td>${word(rel(s[1]))}</td><td>${word(rel(s[0]))}</td><td style="font:500 15px Archivo,sans-serif">${good(s)}</td></tr>`).join("")}</tbody></table></div>`;
+   <div class="scroll"><table class="tbl foes" style="margin-top:10px;max-width:860px"><thead><tr><th>Opponent</th><th>Goals they concede</th><th>Goals they score</th><th>Good to face for</th></tr></thead><tbody>${Object.entries(D.strength).sort((a, b) => b[1][1] - a[1][1]).map(([t, s]) => `<tr><td style="font:600 16px Archivo,sans-serif">${esc(D.teams[t])}</td><td>${word(rel(s[1]))}</td><td>${word(rel(s[0]))}</td><td style="font:500 15px Archivo,sans-serif">${good(s)}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function fixturesView() {
   const k = ui.fx === "xg" ? 3 : 4, F = D.fixtures, avg = t => { const v = F[t].map(x => x[k]); return v.reduce((a, b) => a + b, 0); };
   const h = x => k === 3 ? (x - .7) / 1.7 : (x - .1) / .42;
   return `<div class="wrap" style="padding-top:24px"><h2>Whose fixtures to target</h2><p class="muted">Best run at the top, darker is better.</p><div class="filters row"><button data-set="fx" data-v="xg" aria-pressed="${k === 3}">Goals expected (attackers)</button><button data-set="fx" data-v="cs" aria-pressed="${k === 4}">Clean sheet chance (defenders)</button></div>
-  <div class="scroll"><table class="tbl"><thead><tr><th>Club</th>${G.map(g => `<th style="text-align:center">GW${g}</th>`).join("")}</tr></thead><tbody>${Object.keys(F).sort((a, b) => avg(b) - avg(a)).map(t => `<tr><td style="font:600 17px Archivo,sans-serif">${esc(D.teams[t])}</td>${G.map(g => { const m = F[t].filter(x => x[0] === g); return `<td class="h">${m.map(x => `<span class="cell" style="background:color-mix(in oklab,var(--heat) ${Math.round(Math.max(0, Math.min(1, h(x[k]))) * 78 + 4)}%,var(--card))">${k === 3 ? f1(x[3]) : Math.round(x[4] * 100) + "%"}<small>${esc(x[1])} ${x[2] ? "(H)" : "(A)"}</small></span>`).join("") || `<span class="cell">–<small>blank</small></span>`}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>${opponents()}</div>`;
+  <div class="scroll"><table class="tbl runs"><thead><tr><th>Club</th>${G.map(g => `<th style="text-align:center"><span class="gw">GW</span>${g}</th>`).join("")}</tr></thead><tbody>${Object.keys(F).sort((a, b) => avg(b) - avg(a)).map(t => `<tr><td style="font:600 17px Archivo,sans-serif"><span class="full">${esc(D.teams[t])}</span><abbr title="${esc(D.teams[t])}">${esc(t)}</abbr></td>${G.map(g => { const m = F[t].filter(x => x[0] === g); return `<td class="h">${m.map(x => `<span class="cell" style="background:color-mix(in oklab,var(--heat) ${Math.round(Math.max(0, Math.min(1, h(x[k]))) * 78 + 4)}%,var(--card))">${k === 3 ? f1(x[3]) : Math.round(x[4] * 100) + "%"}<small>${esc(x[1])} <span>${x[2] ? "(H)" : "(A)"}</span></small></span>`).join("") || `<span class="cell">–<small>blank</small></span>`}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>${opponents()}</div>`;
 }
 function accuracyView() {
   const t = Object.entries(D.test), m = t[0][1], top = Math.max(...t.map(x => x[1].top20));
@@ -648,7 +663,7 @@ const view = () => views[location.hash.slice(1)] ? location.hash.slice(1) : T ? 
 function render() { header(); const v = view(), id = document.activeElement?.id; main.innerHTML = views[v]();
   if (id) document.getElementById(id)?.focus({preventScroll: true});
   for (const e of document.querySelectorAll(".weeks [aria-pressed=true]")) { const b = e.parentNode; b.scrollLeft = e.offsetLeft - b.offsetLeft - (b.clientWidth - e.offsetWidth) / 2; }      // phones: keep the open one in sight
-  if (v === "week") autoSolve(); }
+  backButton(); if (v === "week") autoSolve(); }
 const acts = {
   site() { use("site"); }, solve: () => solve(), edit() { startBuild(true); location.hash = "setup"; }, add() { startBuild(false); location.hash = "setup"; },
   keepreal() { const c = first(), any = FPLPlan.unlimited(c.chip); correct({...T, gw: G[0], chip: c.chip, bank: Math.max(0, c.bank), free_transfers: any ? c.free : Math.max(0, c.free - c.moves.length), source: "FPL, with your own changes", squad: squadOf(c, c.worth).map(x => ({...x, paid: orig.includes(x.player) ? paid.get(x.player) : P.get(x.player).c}))}); },
@@ -660,7 +675,7 @@ const acts = {
   reset() { change(() => { draft = fresh(); }); },
   best() { change(() => { const l = lineup(cur().all, ui.from); setLine(w => Object.assign(w, {line: l.ids, cap: l.cap, vice: l.vice})); }); },
 };
-const toast = t => { const h = document.createElement("p"); h.className = "hint"; h.setAttribute("role", "status"); h.textContent = t; $("#picks").prepend(h); };
+const toast = t => { const h = document.createElement("p"); h.className = "hint"; h.setAttribute("role", "status"); h.textContent = t; $("#picks .hint")?.remove(); $("#picks").prepend(h); };
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) { if (e.target === dlg) dlg.close(); return; } const d = b.dataset;
   if (d.act === "close") return dlg.close(); if (d.act === "compare") return compare(); if (Live.click(d) || Paper.click(d) || Sync.click(d)) return;
@@ -679,9 +694,9 @@ document.addEventListener("click", e => {
     return change(() => setLine(w => { const l = w.line, x = l.indexOf(sel), y = l.indexOf(i); [l[x], l[y]] = [l[y], l[x]];
       const xi = l.slice(0, 11), byPts = xi.filter(j => j !== w.cap && j !== w.vice).sort((m, n) => pts(P.get(n), ui.from) - pts(P.get(m), ui.from));
       if (!xi.includes(w.cap)) { w.cap = w.vice; w.vice = byPts[0]; } if (!xi.includes(w.vice)) w.vice = byPts[0]; })); }
-  if (d.do) { const i = +d.id; dlg.close(); if (location.hash !== "#team" && view() !== "team") location.hash = "team";
+  if (d.do) { const i = +d.id; dlg.close(); const moved = view() !== "team"; if (moved) location.hash = "team";
     if (d.do === "cap") return change(() => setLine(w => { if (w.vice === i) w.vice = w.cap; w.cap = i; })); if (d.do === "vice") return change(() => setLine(w => { if (w.cap === i) w.cap = w.vice; w.vice = i; }));
-    sel = i; swapping = d.do === "swap"; ui.q = ""; ui.max = 16; return render(); }
+    sel = i; swapping = d.do === "swap"; ui.q = ""; ui.max = 16; if (!moved) render(); return; }      // a new page draws itself
   if (d.pick) { const n = +d.pick; if (!sel || swapping) return info(n); const ids = cur().all.map(i => i === sel ? n : i);
     if (!clubOK(ids)) return toast(`That would be a fourth player from ${D.teams[P.get(n).t]}. The limit is three.`); return change(() => transfer(ui.from, sel, n)); }
   if (d.move) { const m = moves[+d.move]; ui.from = G[0]; change(() => m.o.forEach((o, k) => { const n = m.n.filter(p => p.p === o.p)[m.o.slice(0, k).filter(q => q.p === o.p).length]; transfer(G[0], o.id, n.id); })); location.hash = "team"; }
@@ -693,10 +708,10 @@ document.addEventListener("input", e => { const el = e.target, k = el.dataset.ui
   if (el.id === "mylg") return el.value && loadLeague(el.value);
   if (el.id === "who") { if (el.value === "+") { startBuild(false); location.hash = "setup"; } else { use(el.value); closed = false; catchUp(); if (view() === "setup") location.hash = "team"; else render(); } return; }
   if (!k) return; ui[k] = el.type === "checkbox" ? el.checked : typeof ui[k] === "number" ? +el.value : el.value; shown = 40; save();
-  if (k === "q") $("#picks").innerHTML = picks(); else if (k === "lq") $("#list").innerHTML = list(); else render(); });
+  if (k === "q") $("#picks").innerHTML = picks(); else if (k === "lq") $("#list").innerHTML = list(); else { const y = el.getBoundingClientRect().top; render(); const now = document.getElementById(el.id); if (now) scrollBy(0, now.getBoundingClientRect().top - y); } });      // what you just changed stays where it was
 document.addEventListener("change", e => { const el = e.target, g = el.dataset.min; if (!g) return; const i = +el.dataset.id, n = FPLMinutes.read(el.value), fix = {...store.mins[i]};
   if (n === null) delete fix[g]; else fix[g] = n; setTimeout(() => setMins(i, fix)); });
-addEventListener("hashchange", () => { render(); scrollTo(0, 0); if (view() === "live") Live.start(); });
+addEventListener("hashchange", () => { scrollTo(0, 0); render(); if (view() === "live") Live.start(); });
 $("#dl").innerHTML = `GW${G[0]} deadline <b>${fmt(deadline)}</b>. Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}.`;
 if (store.active) use(store.active);
 render();

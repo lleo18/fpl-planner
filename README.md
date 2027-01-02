@@ -49,6 +49,9 @@ transfers that follow. Tests in `tests/plan.test.js`. The front page (Home) show
 The plan leans a little towards players many managers own (`CROWD` in `fpl/settings.py` and `web/teams.js`). Predictions, line-up
 and captain are not touched.
 
+To replace a player, open the player and choose the transfer. On a phone the list of replacements covers the screen, and the back button
+closes it. The gameweeks counted can be changed there or above the pitch: it is the same setting.
+
 ## Friends' teams and mini-leagues
 Anyone can open the online version and add their own team. Teams are saved only in that person's browser.
 By hand works everywhere. Loading by team ID and comparing with a mini-league need the small service in `relay/`,
