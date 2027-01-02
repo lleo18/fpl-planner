@@ -18,6 +18,10 @@ SEASON = "2026-27"
 LAST_SEASON = "2025-26"
 PAST_SEASONS = ["2022-23", "2023-24", "2024-25", "2025-26"]
 WORTH_IT = 0.5                       # a transfer must add this many points, or the advice is to save it
+# The transfer plan leans a little towards players many managers own: this many points a week for every tenfold in
+# ownership (1% = 0, 10% = one step, 100% = two). Gained points in replays of all seven seasons tested, 2020/21 to
+# 2026/27. Predictions, line-up and captain are not touched. 0 = off. The same number is in web/teams.js.
+CROWD = 0.3
 HORIZON = 8                          # gameweeks to predict ahead
 
 # Chance to play from gameweek 2 ahead: 1 = all learned (fpl/minutes.py), 0 = all from the average of recent line-ups

@@ -21,3 +21,8 @@ test("the last gameweek counts even when FPL's season list lags", () => {
   const t = F.fromApi({picks: latest, transfers: [], history: {current: [week(1, 0), week(2, 0)], chips: []}}, () => null, 4);
   assert.equal(t.free_transfers, 1);
 });
+test("owning a popular player is worth a little extra", () => {
+  assert.ok(Math.abs(F.popular(10) - .3) < .01 && Math.abs(F.popular(.9)) < .001 && F.popular(50) > F.popular(5) && F.popular(undefined) < 0);
+  const player = like => ({id: 1, pos: "MID", team: "A", price: 5, sell: 5, x: [4], mine: true, like}), worth = p => +F.problem({players: [p], weeks: 1, bank: 0, free: 1}).match(/\+ (\S+) o0_0/)[1];
+  assert.ok(Math.abs(worth(player(.3)) - worth(player(0)) - .3) < 1e-4);
+});
