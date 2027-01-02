@@ -18,6 +18,13 @@ def popular(owned):
     return {p: S.CROWD * math.log10(max(float(x), 0) + 0.1) for p, x in owned.items() if x == x}
 
 
+def best_eleven(squad, players, x):
+    """The legal line-up with the most predicted points. x: id -> points."""
+    best = sorted(squad, key=lambda p: -x[p])
+    eleven = [p for pos in XI for p in [q for q in best if players[q]["pos"] == pos][:XI[pos][0]]]
+    return sorted(eleven + [p for p in best if p not in eleven and players[p]["pos"] != "GKP"][:11 - len(eleven)])
+
+
 def shortlist(players, points, gws, owned, per_pos=28):
     """Keep the solver fast: your squad, the best by points, and the best value."""
     total = {p: sum(points[p].get(g, 0) for g in gws) for p in players}
@@ -31,12 +38,13 @@ def shortlist(players, points, gws, owned, per_pos=28):
 
 def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_moves=2,
          bench=0.12, decay=0.92, keep_value=1.2, seconds=40, wait=False, avoid=(),
-         extra=None):
+         extra=None, wildcard=None):
     """players: id -> pos, team, price. points: id -> {gw: expected points}.
 
     wait: make no transfer in the first gameweek. avoid: players not to buy in the first gameweek.
-    extra: id -> value a week of owning the player on top of his points, see popular().
-    The first row's "score" is the plan's total worth, for comparing plans.
+    extra: id -> value a week of a starter on top of his points, see popular(). On the bench he gets a part of it.
+    wildcard: the week (0 = first) with a wildcard, when every transfer is free.
+    The first row's "score" is the plan's total worth, for comparing plans. "worth" is the same without extra.
     """
     pool = shortlist(players, points, gws, squad)
     pr = pulp.LpProblem("transfers", pulp.LpMaximize)
@@ -48,7 +56,7 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
     price = {p: players[p]["price"] for p in pool}
     get = {p: sell.get(p, price[p]) for p in pool}
 
-    value = []
+    value, liked = [], []
     like = extra or {}
     for i, g in enumerate(gws):
         w = decay ** i
@@ -56,10 +64,12 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
         for p in pool:
             x = points[p].get(g, 0)
             value.append(w * x * (xi[p][g] + armband * cap[p][g] + bench * (own[p][g] - xi[p][g])))
-            value.append(w * like.get(p, 0) * own[p][g])
+            need = S.CROWD_BENCH[players[p]["pos"]]
+            liked.append(w * like.get(p, 0) * (need * own[p][g] + (1 - need) * xi[p][g]))
         value.append(-4 * w * hits[g])
     value.append(keep_value * saved[gws[-1] + 1])
-    pr += pulp.lpSum(value)
+    worth = pulp.lpSum(value)
+    pr += worth + pulp.lpSum(liked)
 
     pr += saved[gws[0]] == free
     for i, g in enumerate(gws):
@@ -70,10 +80,11 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
             pr += xi[p][g] <= own[p][g]
             pr += cap[p][g] <= xi[p][g]
         moves = pulp.lpSum(buy[p][g] for p in pool)
-        pr += moves <= (0 if wait and i == 0 else max_moves)
+        pr += moves <= (15 if i == wildcard else 0 if wait and i == 0 else max_moves)
         if i == 0:
             pr += pulp.lpSum(buy[p][g] for p in avoid if p in pool) == 0
-        pr += moves <= saved[g] + hits[g]            # every transfer is free or a hit
+        if i != wildcard:
+            pr += moves <= saved[g] + hits[g]        # every transfer is free or a hit
         pr += pulp.lpSum(xi[p][g] for p in pool) == 11
         pr += pulp.lpSum(cap[p][g] for p in pool) == 1
         for pos, n in LIMIT.items():
@@ -85,7 +96,7 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
             pr += pulp.lpSum(own[p][g] for p in pool if players[p]["team"] == team) <= 3
         before = cash[gws[i - 1]] if i else bank
         pr += cash[g] == before + pulp.lpSum(get[p] * out[p][g] - price[p] * buy[p][g] for p in pool)
-        pr += saved[g + 1] <= saved[g] - moves + hits[g] + 1
+        pr += saved[g + 1] <= (saved[g] if i == wildcard else saved[g] - moves + hits[g] + 1)
     pr.solve(pulp.PULP_CBC_CMD(msg=0, timeLimit=seconds, gapRel=0.0005))
     if pulp.LpStatus[pr.status] != "Optimal":
         return None
@@ -93,8 +104,8 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
     on = lambda v: v.value() > 0.5
     weeks = []
     for g in gws:
-        lineup = [p for p in pool if on(xi[p][g])]
-        captain = next(p for p in pool if on(cap[p][g]))
+        lineup = best_eleven([p for p in pool if on(own[p][g])], players, {p: points[p].get(g, 0) for p in pool})
+        captain = max(lineup, key=lambda p: points[p].get(g, 0))
         pts = sum(points[p].get(g, 0) for p in lineup)
         pts += points[captain].get(g, 0) * (2 if g == triple_gw else 1)
         weeks.append(dict(gw=g, out=[p for p in pool if on(out[p][g])],
@@ -102,4 +113,21 @@ def plan(players, points, gws, squad, sell, bank, free, triple_gw=None, max_move
                           hits=round(hits[g].value()), points=round(pts, 1),
                           bank=round(cash[g].value(), 1)))
     weeks[0]["score"] = round(pulp.value(pr.objective), 2)
+    weeks[0]["worth"] = round(pulp.value(worth), 2)
     return weeks
+
+
+def chip_gains(players, points, gws, squad, sell, bank, free, weeks, extra=None):
+    """What a wildcard (over all the weeks) and a free hit (in that week) would add to the plan `weeks`, for each week
+    they could be played: {"wildcard": [[week, points], ...], "freehit": ...}. Popularity is left out of the gain."""
+    args = (players, points, gws, squad, sell, bank, free)
+    plain = plan(*args, extra=extra)
+    wild = [(k, plan(*args, extra=extra, wildcard=k)) for k in range(len(gws))]
+    have, left, hit = set(squad), bank, []
+    for k, w in enumerate(weeks):
+        have, left = have - set(w["out"]) | set(w["buy"]), w["bank"]
+        one = lambda **kw: plan(players, points, [gws[k]], sorted(have), sell, max(0, left), 1, bench=0, keep_value=0, **kw)
+        new, old = one(wildcard=0), one(wait=True)
+        if new and old:
+            hit.append([k, round(new[0]["worth"] - old[0]["worth"], 1)])
+    return dict(wildcard=[[k, round(w[0]["worth"] - plain[0]["worth"], 1)] for k, w in wild if w and plain], freehit=hit)

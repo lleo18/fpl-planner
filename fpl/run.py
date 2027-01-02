@@ -84,7 +84,7 @@ def main():
     points = {p: row.to_dict() for p, row in points.iterrows()}
     info = {r.player: dict(pos=r.pos, team=r.team, price=r.price)
             for r in pool.itertuples() if r.player in points}
-    moves, rivals = None, {}
+    moves, rivals, chips = None, {}, None
     if team:
         squad = [p["player"] for p in team["squad"]]
         crowd = optimise.popular({r.player: r.owned for r in pool.itertuples()})
@@ -99,13 +99,16 @@ def main():
             again = lambda **kw: optimise.plan(
                 info, points, gws[:5], squad, {p["player"]: p["sell"] for p in team["squad"]},
                 team["bank"], team["free_transfers"], triple_gw=triple, extra=crowd, **kw)
-            gap = lambda a, b: dict(behind=round(a[0]["score"] - b[0]["score"], 1), out=b[0]["out"], buy=b[0]["buy"])
+            gap = lambda a, b: dict(behind=round(a[0]["score"] - b[0]["score"], 1), pts=round(a[0]["worth"] - b[0]["worth"], 1), out=b[0]["out"], buy=b[0]["buy"])
             wait, other = again(wait=True), again(avoid=moves[0]["buy"])
             if wait and gap(moves, wait)["behind"] < S.WORTH_IT:      # too little to spend a transfer on
-                rivals["skipped"] = dict(gain=max(0, gap(moves, wait)["behind"]), out=moves[0]["out"], buy=moves[0]["buy"])
+                rivals["skipped"] = dict(gain=max(0, gap(moves, wait)["behind"]), pts=gap(moves, wait)["pts"], out=moves[0]["out"], buy=moves[0]["buy"])
                 moves = wait
             else:
                 rivals = {name: gap(moves, x) for name, x in (("wait", wait), ("other", other)) if x}
+        if moves and not triple:
+            chips = optimise.chip_gains(info, points, gws[:5], squad, {p["player"]: p["sell"] for p in team["squad"]},
+                                        team["bank"], team["free_transfers"], moves, extra=crowd)
         for week, same in zip(moves or [], stay or []):
             week["stay"] = same["points"]
 
@@ -122,7 +125,7 @@ def main():
     record = model.opponent_record(matches)
     record = record[record.player.isin(pool.player)]
     write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, test, fix, strength)
-    write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals)
+    write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals, chips)
     write_alerts(live, deadlines, now)
     weeks_done = saved.history(matches, pool, next_gw)
     saved.write_web(weeks_done)
@@ -192,7 +195,7 @@ def write_alerts(live, deadlines, now):
     (S.WEB / "alerts.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
-def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals):
+def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, scores, now, live, strength, expert, rivals, chips):
     start = {e["code"]: (e["now_cost"] - e["cost_change_start"]) / 10 for e in live["elements"]} if live else {}
     code = teams.short_name.to_dict()
     price_info, price_close = price_forecast(live)
@@ -238,7 +241,7 @@ def write_web(pool, pred, matches, teams, deadlines, gws, record, team, moves, s
         clubs={int(r.id): r.short_name for r in teams.itertuples()},      # FPL's club number -> short name
         fixtures=fx,
         strength={code[t]: [r2(strength["attack"][t]), r2(strength["defence"][t])] for t in fx_teams},
-        players=players, prices=price_info, team=team, entry=S.ENTRY_ID, owner=S.OWNER, plan=moves, rivals=rivals, expert=expert, test=json.loads(scores.to_json(orient="index")))
+        players=players, prices=price_info, team=team, entry=S.ENTRY_ID, owner=S.OWNER, plan=moves, rivals=rivals, chips=chips, expert=expert, test=json.loads(scores.to_json(orient="index")))
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=int)
     S.WEB.mkdir(exist_ok=True)
     (S.WEB / "data.js").write_text("window.FPL = " + text + ";\n", encoding="utf-8")

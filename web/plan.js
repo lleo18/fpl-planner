@@ -57,6 +57,21 @@ const FPLPlan = {
     return add(xi) + (xi.includes(w.cap) ? p(w.cap) * (w.chip === "3xc" ? 2 : 1) : 0) + (w.chip === "bboost" ? add(w.ids.slice(11)) : 0) - 4 * w.hits;
   },
 
+  /* When to play each chip, from what it adds to this very squad in the weeks in sight.
+     rows: {chip: [[gameweek, points it adds], ...]}, taken: gameweeks that already have a chip. Play it in its best week in sight
+     if that adds at least BAR points, or if the chip expires within the weeks in sight. One chip per gameweek, the biggest first.
+     BAR comes from replays of 2020/21 to 2025/26 and doesn't look at the calendar: doubles count through the predictions. */
+  BAR: 12,
+  chipAdvice(rows, now, taken = []) {
+    const used = new Set(taken), out = {}, last = now <= 19 ? 19 : 38, top = l => l.reduce((a, b) => b[1] > a[1] + .05 ? b : a, [null, -1]);
+    for (const k of Object.keys(rows).filter(k => rows[k]?.length).sort((a, b) => top(rows[b])[1] - top(rows[a])[1])) {
+      const [gw, gain] = top(rows[k].filter(x => x[0] <= last && !used.has(x[0]))), ends = Math.max(...rows[k].map(x => x[0])) >= last, go = gw !== null && gain > 0 && (gain >= FPLPlan.BAR || ends);
+      if (go) used.add(gw);
+      out[k] = {say: !go ? "hold" : gw === now ? "play" : "wait", gw, gain, ends};
+    }
+    return out;
+  },
+
   /* forget transfers that no longer fit, and say which */
   prune(draft, result) {
     const lost = []; for (const gw in result) if (result[gw].dropped.length) { lost.push(...result[gw].dropped.map(m => [+gw, ...m])); draft[gw].moves = result[gw].moves; }

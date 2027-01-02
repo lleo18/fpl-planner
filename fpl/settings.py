@@ -22,6 +22,9 @@ WORTH_IT = 0.5                       # a transfer must add this many points, or 
 # ownership (1% = 0, 10% = one step, 100% = two). Gained points in replays of all seven seasons tested, 2020/21 to
 # 2026/27. Predictions, line-up and captain are not touched. 0 = off. The same number is in web/teams.js.
 CROWD = 0.3
+# A bench player gets only part of it: about how often one was needed, for rotation or a missing starter, in the same
+# replays. This did as well there as counting the bench in full. Also in web/teams.js.
+CROWD_BENCH = {"GKP": 0.1, "DEF": 0.3, "MID": 0.3, "FWD": 0.3}
 HORIZON = 8                          # gameweeks to predict ahead
 
 # Chance to play from gameweek 2 ahead: 1 = all learned (fpl/minutes.py), 0 = all from the average of recent line-ups

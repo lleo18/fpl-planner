@@ -46,3 +46,15 @@ test("one chip of each kind in each half of the season", () => {
   assert.deepEqual(F.chipsLeft(22, [["bboost", 20]], {21: {chip: "3xc"}}), ["wildcard", "freehit"]);
   assert.ok(F.chipsLeft(21, [], {21: {chip: "3xc"}}).includes("3xc"));
 });
+
+test("chips: play in the best week in sight, if it adds enough for this squad", () => {
+  const say = (rows, now = 20, taken) => Object.fromEntries(Object.entries(F.chipAdvice(rows, now, taken)).map(([k, v]) => [k, v.say + (v.gw ?? "")]));
+  assert.deepEqual(say({bboost: [[20, 13], [21, 9]], "3xc": [[20, 6], [21, 7]]}), {bboost: "play20", "3xc": "hold21"});
+  assert.deepEqual(say({bboost: [[20, 13], [23, 14]]}), {bboost: "wait23"});
+  assert.deepEqual(say({bboost: [[20, 13], [21, 12.5]], freehit: [[20, 20], [21, 1]]}), {freehit: "play20", bboost: "wait21"});      // one chip a week
+  assert.deepEqual(say({bboost: [[20, 13], [21, 5]]}, 20, [20]), {bboost: "hold21"});
+});
+test("chips: near the end of the season the best week left is enough", () => {
+  assert.equal(F.chipAdvice({"3xc": [[36, 6], [37, 5], [38, 4]]}, 36)["3xc"].say, "play");
+  assert.equal(F.chipAdvice({"3xc": [[17, 6], [18, 5], [19, 4], [20, 30]]}, 17)["3xc"].say, "play");      // the first set ends in GW19
+});
