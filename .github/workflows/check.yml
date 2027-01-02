@@ -1,0 +1,23 @@
+# Tests a change before it is merged: the tests, a full run with fresh data, and every page opened in Chrome.
+name: Check
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/cache@v6
+        with:
+          path: data/raw/vaastav      # past seasons never change
+          key: past-seasons-1
+      - run: python -m fpl.publish --check

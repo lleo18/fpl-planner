@@ -339,7 +339,7 @@ function pressBox(w) {
 const man = (i, gw, cap, vice) => { const p = P.get(i); return `<button class="man" data-info="${i}">${shirt(p)}<span>${esc(p.n)}${i === cap ? ` <i aria-label="captain">C</i>` : i === vice ? ` <i aria-label="vice-captain">V</i>` : ""}</span><small>${(p.x[gw] || []).map(x => `${esc(x[1])} (${x[2] ? "H" : "A"})`).join(", ") || "no match"}</small><b>${f1(ptsOf(i, gw))}</b></button>`; };
 function weekView() {
   if (!T) return welcome();
-  const a = answer(), when = `<p class="when">Gameweek ${G[0]}, ${esc(nameOf(store.active))}<br>Deadline ${fmt(deadline)}<small>Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}</small></p>`;
+  const a = answer(), when = `<p class="when">Gameweek ${G[0]}, ${esc(nameOf(store.active))}<br>Deadline ${fmt(deadline)}<small>Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}${Date.now() - new Date(D.updated) > 3 * 36e5 ? ". <b>The hourly update is late</b>, so check the latest injuries in FPL" : ""}</small></p>`;
   const cover = (text, art = "") => `<section class="cover${art ? "" : " plain"}"><div class="wrap"><div class="say">${when}${text}</div>${art}</div></section>${late() || corrected().length ? `<div class="wrap" style="padding-top:12px">${late() ? lateBox() : ""}${ownMins()}</div>` : ""}`;
   if (!a) return cover(solving ? `<p class="answer" role="status">Working out your week…</p><p class="lead">This can take a minute on a phone. You can use the other pages meanwhile.</p>` : `<p class="answer">No answer yet</p><p class="lead">${solveNote || "Your plan is worked out once your latest squad is here."}</p><button class="go" data-act="solve" style="margin-top:16px">${late() ? "Plan with the old squad" : "Try again"}</button>`) + (solving ? "" : `<div class="wrap" style="padding-top:36px">${keepBox()}</div>`);
   const S = asPlan(a).sims, gws = a.weeks.map(x => x.gw), w = S[G[0]], R = a.rivals || {}, close = Math.min(R.wait?.behind ?? 99, R.other?.behind ?? 99), any = FPLPlan.unlimited(w.chip);
@@ -721,6 +721,7 @@ addEventListener("hashchange", () => { scrollTo(0, 0); render(); if (view() === 
 $("#dl").innerHTML = `GW${G[0]} deadline <b>${fmt(deadline)}</b>. Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}.`;
 if (store.active) use(store.active);
 render();
+if (Date.now() - new Date(D.updated) > 3 * 36e5) $("#dl").insertAdjacentHTML("beforeend", " <b>The hourly update is late</b>, so check the latest injuries in FPL.");
 /* An open page keeps running the old code, so look now and then whether a newer version is online */
 async function newer() { if (document.hidden || !D.code) return; try { const r = await fetch("version.json", {cache: "no-cache"}), v = r.ok && await r.json(); if (v && v.code !== D.code) $("#newer").hidden = false; } catch {} }
 setInterval(newer, 3e5); document.addEventListener("visibilitychange", newer); $("#newer button").addEventListener("click", () => location.reload());

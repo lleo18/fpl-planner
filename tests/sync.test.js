@@ -97,3 +97,25 @@ test("the timer sends alerts a phone can read, once, and forgets phones that sai
     assert.match(await (await w.fetch(new Request("https://x.dev/"), env)).text(), /Timer: OK/);
   } finally { globalThis.fetch = real; }
 });
+
+test("the planner's owner hears when updates stop or a change is on hold, friends don't", async () => {
+  const {trouble, due} = await load(), held = {commit: "abc", title: "New colours", why: "a test failed"}, now = at("2027-01-04T12:00Z"), zone = "Europe/Helsinki", ask = x => trouble(zone, {now, next, updated: "2027-01-04T11:42:00Z", ...x});
+  assert.deepEqual(ask({}), []); assert.deepEqual(ask({updated: undefined}), []); assert.deepEqual(ask({updated: "2027-01-04T09:00:00Z"}), []);      // 3 hours is still fine the day before
+  let r = ask({updated: "2027-01-04T08:42:00Z"}); assert.equal(r[0].title, "The planner has stopped updating"); assert.match(r[0].body, /^The last update was Mon 10:42, .+ GW20 deadline Tue 20:00\./);
+  assert.equal(ask({now: at("2027-01-05T12:00Z"), updated: "2027-01-05T09:20:00Z"}).length, 1);                                  // sooner on a deadline day
+  assert.deepEqual(ask({now: at("2027-01-04T01:00Z"), updated: "2027-01-03T20:00:00Z", held}), []);                              // not at night
+  r = ask({held}); assert.deepEqual(r.map(m => m.what), ["held abc"]); assert.match(r[0].body, /“New colours” isn't online, because a test failed\./);
+  assert.match(due(sub({injuries: 0}), {now: at("2027-01-05T15:00Z"), next, news: {}, updated: "2027-01-05T08:41:00Z"}).out[0].body, /The planner last updated Tue 10:41/);
+
+  const {w, env, ask: call} = await service(), mine = await device(), own = await device(), friend = await device(), real = globalThis.fetch, got = [], H = 36e5, soon = new Date(Date.now() + 2 * H).toISOString(); let file = {updated: new Date(Date.now() - 4 * H).toISOString(), owner: 77, code: {commit: "a", held}};
+  await call("sync", {since: 0, create: true}); await call("alerts", {...mine.sub, hours: 0}); await call("alerts", {...own.sub, hours: 0, team: "e77"}); await call("alerts", {...friend.sub, hours: 0, team: "e5"});
+  globalThis.fetch = async u => { u = String(u); if (u.endsWith("alerts.json")) return file ? Response.json({deadlines: [[20, soon]], news: {}, ...file}) : new Response("gone", {status: 404}); got.push(u); return new Response(null, {status: 201}); };
+  const run = () => w.scheduled({}, env), count = d => got.filter(u => u === d.sub.endpoint).length, page = async () => (await w.fetch(new Request("https://x.dev/"), env)).text();
+  try {
+    await run(); assert.deepEqual([mine, own, friend].map(count), [2, 2, 0]); await run(); assert.equal(got.length, 4); assert.match(await page(), /4\. Planner: STOPPED UPDATING/);      // once each
+    file = {...file, updated: new Date().toISOString()}; await run(); assert.equal(got.length, 4); assert.match(await page(), /4\. Planner: OK, last updated 0 minutes ago/);
+    file = {updated: new Date(Date.now() - 3 * H).toISOString(), owner: 77}; await run(); assert.equal(got.length, 6);                // it stopped again
+    await env.DB.prepare("DELETE FROM warned").run(); file = null; await assert.rejects(run(), /answered 404/); assert.equal(got.length, 8);      // the whole site is gone
+    await call("alerts", {...friend.sub, team: "e5"}); await assert.rejects(run(), /answered 404/); assert.equal(count(friend), 1);                    // reminders still come
+  } finally { globalThis.fetch = real; }
+});

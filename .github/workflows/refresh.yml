@@ -1,4 +1,5 @@
 # Runs the tool on GitHub's computers every hour and puts the planner online.
+# New code is checked first. If it is broken, the last code that worked keeps updating the planner (fpl/publish.py).
 name: Refresh planner
 on:
   schedule:
@@ -16,9 +17,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    outputs:
+      held: ${{ steps.make.outputs.held }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0              # earlier versions too, in case the newest is broken
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -27,7 +32,6 @@ jobs:
         with:
           path: data/raw/vaastav      # past seasons never change
           key: past-seasons-1
-      - run: pip install -r requirements.txt
       - uses: actions/cache@v6
         with:
           path: data/videos           # each video is read only once
@@ -38,7 +42,8 @@ jobs:
           path: data/my_team.json     # the last squad FPL showed, for when FPL is closed
           key: my-team-${{ github.run_id }}
           restore-keys: my-team-
-      - run: python -m fpl.run
+      - id: make
+        run: python -m fpl.publish
         env:
           GEMINI_KEY: ${{ secrets.GEMINI_KEY }}     # optional, for tips from videos
       - name: Keep the predictions for the next deadline
@@ -53,8 +58,6 @@ jobs:
           cd ../saved
           git add gw*.json
           git diff --cached --quiet || { git commit -m "Predictions before the next deadline"; git push origin predictions; }
-      - name: Give every file a new address, so that a browser never mixes old and new ones
-        run: sed -i -E "s/(<script src=\"[a-z-]+\.js)\"/\1?v=$GITHUB_RUN_ID\"/g" web/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
@@ -68,3 +71,11 @@ jobs:
     steps:
       - id: site
         uses: actions/deploy-pages@v5
+  on-hold:                          # a red mark on the change itself. Later hourly runs stay green.
+    needs: [build, deploy]
+    if: ${{ needs.build.outputs.held && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::This change did not go online because it failed the checks. The earlier version is online and keeps updating."
+          exit 1
