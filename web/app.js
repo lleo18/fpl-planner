@@ -697,9 +697,10 @@ document.addEventListener("input", e => { const el = e.target, k = el.dataset.ui
 document.addEventListener("change", e => { const el = e.target, g = el.dataset.min; if (!g) return; const i = +el.dataset.id, n = FPLMinutes.read(el.value), fix = {...store.mins[i]};
   if (n === null) delete fix[g]; else fix[g] = n; setTimeout(() => setMins(i, fix)); });
 addEventListener("hashchange", () => { render(); scrollTo(0, 0); if (view() === "live") Live.start(); });
-$("#dl").innerHTML = `GW${G[0]} deadline <b>${fmt(deadline)}</b>. Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}.${Date.now() - new Date(D.updated) > 3 * 36e5 ? " <b>The hourly update is late</b>, so check the latest injuries in FPL." : ""}`;
+$("#dl").innerHTML = `GW${G[0]} deadline <b>${fmt(deadline)}</b>. Updated ${fmt(new Date(D.updated))}${D.live ? "" : ", with prices and injuries from the daily copy"}.`;
 if (store.active) use(store.active);
 render();
+if (Date.now() - new Date(D.updated) > 3 * 36e5) $("#dl").insertAdjacentHTML("beforeend", " <b>The hourly update is late</b>, so check the latest injuries in FPL.");
 /* An open page keeps running the old code, so look now and then whether a newer version is online */
 async function newer() { if (document.hidden || !D.code) return; try { const r = await fetch("version.json", {cache: "no-cache"}), v = r.ok && await r.json(); if (v && v.code !== D.code) $("#newer").hidden = false; } catch {} }
 setInterval(newer, 3e5); document.addEventListener("visibilitychange", newer); $("#newer button").addEventListener("click", () => location.reload());
