@@ -14,6 +14,9 @@ Run it again whenever you want fresh numbers. For Power BI, follow `powerbi\GUID
 
 ## Online version
 `.github/workflows/refresh.yml` runs the tool on GitHub every hour and puts `web/` online with GitHub Pages.
+Before new code goes online, `fpl/publish.py` runs the tests, makes fresh data and opens every page in Chrome. If something
+fails, the change is on hold and the last version that worked keeps updating every hour. Pull requests get the same checks.
+Try them yourself with `python -m fpl.publish --check` (needs Node 22.13 or newer, and Chrome).
 GitHub pauses scheduled runs after 60 days without a change to the project. If that happens, open the Actions
 tab and turn the workflow back on.
 
@@ -32,6 +35,7 @@ tab and turn the workflow back on.
 | `fpl/videos.py` | Picks tips out of FPL videos with Google's Gemini (optional) |
 | `fpl/saved.py` | Keeps the predictions made before each deadline |
 | `fpl/run.py` | Runs everything in order |
+| `fpl/publish.py` | Checks new code before it goes online, and falls back to the last version that worked |
 | `relay/worker.js` | Fetches public teams and leagues for the web app |
 | `sync/worker.js` | Keeps plans the same on all devices and sends alerts |
 | `web/` | The web app: plain HTML and JavaScript |
@@ -62,6 +66,8 @@ deadline and a warning when a player in the squad gets injured. It needs the sma
 - Each set of devices shares a long random key made in the browser. The service keeps only a fingerprint of it, so a team ID opens nothing.
 - For every team, and for your own minutes, the newest edit wins (`web/sync.js`).
 - `fpl/run.py` writes `web/alerts.json` every hour: the deadlines and every flagged player. The service reads it every 10 minutes.
+- The owner of the planner also gets an alert if the hourly updates stop (after about 3 hours, or 2 when a deadline is near)
+  or if a change is on hold.
 - On an iPhone, alerts work only after the page is added to the Home Screen. `web/sw.js` shows them.
 
 To set up the service: make a D1 database, make a Worker named `fpl-sync` with the code in `sync/worker.js`, bind the database as `DB`,

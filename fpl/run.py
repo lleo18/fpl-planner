@@ -188,7 +188,8 @@ def write_alerts(live, deadlines, now):
     The news is left out when FPL is closed, because the daily copy may be older than what was already told."""
     news = {e["id"]: [e["web_name"], int(e["chance_of_playing_next_round"] or 0), (e["news"] or "").strip().rstrip(".")]
             for e in live["elements"] if e["status"] != "a"} if live else None
-    data = dict(deadlines=[[int(g), t.strftime("%Y-%m-%dT%H:%M:%SZ")] for g, t in sorted(deadlines.items()) if t > now], news=news)
+    data = dict(updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), owner=S.ENTRY_ID,
+                deadlines=[[int(g), t.strftime("%Y-%m-%dT%H:%M:%SZ")] for g, t in sorted(deadlines.items()) if t > now], news=news)
     (S.WEB / "alerts.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 

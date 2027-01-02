@@ -15,6 +15,7 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY, space TEXT, team TEXT, p256dh TEXT, auth TEXT, hours INTEGER, injuries INTEGER, zone TEXT, told TEXT, reminded INTEGER)",
   "CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, key TEXT, team TEXT, until INTEGER)",
   "CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT)",
+  "CREATE TABLE IF NOT EXISTS warned (endpoint TEXT, what TEXT, at INTEGER, PRIMARY KEY (endpoint, what))",
 ];
 let ready = null;
 const tables = env => ready ??= env.DB.batch(TABLES.map(t => env.DB.prepare(t))).catch(e => { ready = null; throw e; });
@@ -136,19 +137,30 @@ const open = {
 };
 
 /* ---------- the timer ---------- */
+const clock = (t, zone) => new Date(t).toLocaleString("en-GB", {timeZone: zone, hourCycle: "h23", weekday: "short", hour: "2-digit", minute: "2-digit"});
+const night = (now, at, zone) => { const hour = +new Date(now).toLocaleString("en-GB", {timeZone: zone, hourCycle: "h23", hour: "2-digit"}); return (hour < 8 || hour >= 23) && now < at - 3 * HOUR; };
+/* The planner updates every hour and one missed update is nothing to worry about. Near a deadline the warning comes sooner. */
+const late = (now, at, updated) => !!updated && now - Date.parse(updated) > (at - now < 12 * HOUR ? 2.5 : 3.2) * HOUR;
+/* What is wrong with the planner itself, for its owner. what: a name for the problem, so that each is told once */
+export function trouble(zone, {now, next, updated, held}) {
+  const at = Date.parse(next[1]), out = []; if (night(now, at, zone)) return out;
+  if (late(now, at, updated)) out.push({what: "late " + updated, title: "The planner has stopped updating", page: "#week",
+    body: `The last update was ${clock(updated, zone)}, so predictions and injuries may be old. GW${next[0]} deadline ${clock(at, zone)}. Ask Claude to check the hourly updates.`});
+  if (held) out.push({what: "held " + held.commit, title: "A change to the planner is on hold", page: "#week",
+    body: `“${held.title}” isn't online, because ${held.why}. The earlier version is online and keeps updating. Ask Claude to fix the change.`});
+  return out;
+}
 /* What to tell one device now. news: {FPL number: [name, chance to play in %, news]} for players with a flag */
-export function due(sub, {now, next, news}) {
-  const [gw, time] = next, at = Date.parse(time), zone = {timeZone: sub.zone, hourCycle: "h23"}, out = [], save = {};
-  const when = new Date(at).toLocaleString("en-GB", {...zone, weekday: "short", hour: "2-digit", minute: "2-digit"});
+export function due(sub, {now, next, news, updated}) {
+  const [gw, time] = next, at = Date.parse(time), out = [], save = {}, when = clock(at, sub.zone);
   const ids = JSON.parse(sub.ids || "[]"), chance = i => news[i]?.[1] ?? 100;
   if (sub.hours && sub.reminded !== gw && now >= at - sub.hours * HOUR) {
     const left = (at - now) / HOUR, n = Math.round(left), flags = news ? ids.filter(i => chance(i) < 100).map(i => `${news[i][0]} ${chance(i)}%`) : [];
     out.push({title: `GW${gw} deadline ${left < .9 ? `in ${Math.max(1, Math.round(left * 60))} minutes` : `in ${n} ${n === 1 ? "hour" : "hours"}`}`, page: "#team", life: Math.max(60, Math.round((at - now) / 1000)),
-      body: [`${when}.`, sub.gw === gw && sub.note, flags.length && `Chance to play: ${flags.join(", ")}.`].filter(Boolean).join(" ")});
+      body: [`${when}.`, sub.gw === gw && sub.note, flags.length && `Chance to play: ${flags.join(", ")}.`, late(now, at, updated) && `The planner last updated ${clock(updated, sub.zone)}, so check the latest injuries in FPL.`].filter(Boolean).join(" ")});
     save.reminded = gw;
   }
-  const hour = +new Date(now).toLocaleString("en-GB", {...zone, hour: "2-digit"}), asleep = (hour < 8 || hour >= 23) && now < at - 3 * HOUR;
-  if (sub.injuries && news && ids.length && !asleep) {
+  if (sub.injuries && news && ids.length && !night(now, at, sub.zone)) {
     const old = JSON.parse(sub.told || "{}"), told = Object.fromEntries(ids.map(i => [i, chance(i)])), worse = ids.filter(i => i in old && told[i] < old[i]);      // a player seen for the first time is no news
     const say = i => told[i] ? `${told[i]}% chance to play` : "out", text = JSON.stringify(told);
     if (worse.length === 1) { const i = worse[0]; out.push({title: `${news[i][0]}: ${say(i)}`, body: `${news[i][2]}. GW${gw} deadline ${when}.`, page: "#team"}); }
@@ -167,19 +179,40 @@ async function newSquads(env, gw) {
     await env.DB.prepare("UPDATE watches SET gw = ?1, note = '', ids = COALESCE(?2, ids) WHERE space = ?3 AND team = ?4 AND gw < ?1").bind(gw, ids, w.space, w.team).run();
   }
 }
-async function timer(env) {
-  const reply = await fetch(SITE + "alerts.json"); if (!reply.ok) throw Error("The planner's alerts.json answered " + reply.status);
-  const {deadlines, news} = await reply.json(), now = Date.now(), next = deadlines.find(d => Date.parse(d[1]) > now); if (!next) return;      // between seasons
-  await newSquads(env, next[0]);
-  const {results} = await env.DB.prepare("SELECT s.*, w.gw, w.ids, w.note FROM subs s LEFT JOIN watches w ON w.space = s.space AND w.team = s.team ORDER BY random()").all();
-  const signed = {}, trouble = []; let sent = 0;
-  for (const sub of results) {
-    const {out, save} = due(sub, {now, next, news}); if (sent + out.length > MOST) continue;
-    let ok = true;
-    for (const m of out) { sent++; const status = await send(env, sub, m, signed).catch(e => e.message); if (!(status < 300)) { ok = false; if (status !== 404 && status !== 410) trouble.push(status); } }
-    if (ok && Object.keys(save).length) await env.DB.prepare("UPDATE subs SET told = ?, reminded = ? WHERE endpoint = ?").bind(save.told ?? sub.told, save.reminded ?? sub.reminded, sub.endpoint).run();
+/* The planner's own file. When it can't be read, the deadlines and the time of the last update are remembered from last time. */
+async function planner(env) {
+  const seen = await env.DB.prepare("SELECT value FROM settings WHERE name = 'seen'").first("value");
+  try {
+    const reply = await fetch(SITE + "alerts.json"); if (!reply.ok) throw Error("it answered " + reply.status);
+    const {deadlines, news, updated = null, owner = null, code} = await reply.json(), text = JSON.stringify({deadlines, updated, owner});
+    if (text !== seen) await env.DB.prepare("INSERT OR REPLACE INTO settings VALUES ('seen', ?)").bind(text).run();
+    return {deadlines, news, updated, owner, held: code?.held};
+  } catch (e) {
+    const down = "The planner's alerts.json can't be read: " + e.message; if (!seen) throw Error(down);
+    return {...JSON.parse(seen), news: null, down};
   }
-  if (trouble.length) throw Error("An alert service answered " + trouble.join(", "));
+}
+async function timer(env) {
+  const p = await planner(env), now = Date.now(), next = p.deadlines.find(d => Date.parse(d[1]) > now); if (!next) return;      // between seasons
+  const facts = {now, next, news: p.news, updated: p.updated, held: p.held};
+  await newSquads(env, next[0]);
+  const warned = new Set((await env.DB.prepare("SELECT endpoint, what FROM warned").all()).results.map(r => r.endpoint + " " + r.what));
+  const {results} = await env.DB.prepare("SELECT s.*, w.gw, w.ids, w.note, w.entry FROM subs s LEFT JOIN watches w ON w.space = s.space AND w.team = s.team ORDER BY random()").all();
+  const signed = {}, failed = []; let sent = 0;
+  for (const sub of results) {
+    const {out, save} = due(sub, facts); if (sent + out.length > MOST) continue;
+    let ok = true;
+    for (const m of out) { sent++; const status = await send(env, sub, m, signed).catch(e => e.message); if (!(status < 300)) { ok = false; if (status !== 404 && status !== 410) failed.push(status); } }
+    if (ok && Object.keys(save).length) await env.DB.prepare("UPDATE subs SET told = ?, reminded = ? WHERE endpoint = ?").bind(save.told ?? sub.told, save.reminded ?? sub.reminded, sub.endpoint).run();
+    if (!ok || !(sub.team === "site" || p.owner && (sub.team === "e" + p.owner || sub.entry === p.owner))) continue;      // friends can't fix the planner
+    for (const m of trouble(sub.zone, facts)) {
+      if (sent >= MOST || warned.has(sub.endpoint + " " + m.what)) continue;
+      sent++; const status = await send(env, sub, m, signed).catch(e => e.message);
+      if (status < 300) await env.DB.prepare("INSERT OR IGNORE INTO warned VALUES (?, ?, ?)").bind(sub.endpoint, m.what, now).run(); else if (status !== 404 && status !== 410) failed.push(status);
+    }
+  }
+  if (failed.length) throw Error("An alert service answered " + failed.join(", "));
+  if (p.down) throw Error(p.down);
 }
 
 /* ---------- opened in a browser: is everything set up? ---------- */
@@ -188,7 +221,8 @@ async function check(env) {
   if (!env.DB) return say("1. Code: OK\n2. Database: NOT CONNECTED. Add a D1 binding with the variable name DB.\n3. Timer: fix the database first.");
   try { await tables(env); } catch (e) { return say("1. Code: OK\n2. Database: connected, but it didn't answer: " + e.message); }
   const r = JSON.parse(await env.DB.prepare("SELECT value FROM settings WHERE name = 'ran'").first("value") || "null"), ago = r && Math.round((Date.now() - r.at) / 6e4);
-  return say(`1. Code: OK\n2. Database: OK\n3. Timer: ${!r ? "hasn't run yet. If you just added it, open this page again in 15 minutes." : ago > 30 ? `STOPPED. It last ran ${ago} minutes ago.` : r.error ? `runs, but the last run had a problem: ${r.error}` : "OK"}`);
+  const seen = JSON.parse(await env.DB.prepare("SELECT value FROM settings WHERE name = 'seen'").first("value") || "null"), old = seen?.updated && Math.round((Date.now() - Date.parse(seen.updated)) / 6e4);
+  return say(`1. Code: OK\n2. Database: OK\n3. Timer: ${!r ? "hasn't run yet. If you just added it, open this page again in 15 minutes." : ago > 30 ? `STOPPED. It last ran ${ago} minutes ago.` : r.error ? `runs, but the last run had a problem: ${r.error}` : "OK"}\n4. Planner: ${old == null ? "no update seen yet." : `${old > 192 ? "STOPPED UPDATING. Last" : "OK, last"} updated ${old} minutes ago.`}`);
 }
 
 export default {
@@ -218,7 +252,7 @@ export default {
     const now = Date.now(), old = now - 400 * 24 * HOUR, gone = "(SELECT id FROM spaces WHERE seen < ?)";
     const clean = new Date(now).getUTCHours() === 4 && new Date(now).getUTCMinutes() < 10;      // once a day: forget devices not seen for over a year
     await env.DB.batch([env.DB.prepare("INSERT OR REPLACE INTO settings VALUES ('ran', ?)").bind(JSON.stringify({at: now, error})),
-      ...(clean ? [...["pieces", "watches", "subs"].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space IN ${gone}`).bind(old)), env.DB.prepare("DELETE FROM spaces WHERE seen < ?").bind(old), env.DB.prepare("DELETE FROM codes WHERE until < ?").bind(now)] : [])]);
+      ...(clean ? [...["pieces", "watches", "subs"].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE space IN ${gone}`).bind(old)), env.DB.prepare("DELETE FROM spaces WHERE seen < ?").bind(old), env.DB.prepare("DELETE FROM codes WHERE until < ?").bind(now), env.DB.prepare("DELETE FROM warned WHERE at < ?").bind(now - 60 * 24 * HOUR)] : [])]);
     if (error) throw Error(error);
   },
 };
