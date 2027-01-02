@@ -150,7 +150,9 @@ def test_price_forecast():
     assert info == dict(nights=["a", "b", "c"], paused=False)
     assert close == {1: [12.5, [60, 90, 101.5], None]}
     live["elements"] = live["elements"][2:]
-    assert run.price_forecast(live)[0]["paused"]                  # nobody has a forecast yet
+    live["elements"][0]["price_change_percent"] = "-112.0"
+    info, close = run.price_forecast(live)                        # nobody has a forecast yet: progress so far
+    assert info["paused"] and close == {3: [-112.0, [-112.0], None]}
     assert run.price_forecast(None)[0]["paused"]                  # FPL isn't answering
 
 

@@ -2,14 +2,14 @@
 /* Price change warnings from FPL's own forecast. No page code here, so it can be tested alone.
    FPL changes prices at midnight UK time and shows each player's progress in percent: above 100 means a rise is
    expected, below -100 a fall. It is a forecast, never a promise.
-   info: {nights: [the next three changes], paused}
+   info: {nights: [the next three changes], paused: FPL has no forecast, so only the next night is known, from progress so far}
    player: {c: price, pc: [progress now, [progress expected on each night], locked until]}; no pc = nothing close */
 const FPLPrices = {
   LINE: 100, CLOSE: 90,
 
   /* -> {dir: 1 or -1, at: Date} when a change is expected, {dir, pct} when it is close, otherwise null */
   forecast(p, info, now = new Date()) {
-    if (!p?.pc || !info || info.paused) return null;
+    if (!p?.pc || !info) return null;
     const [, ahead, lock] = p.pc, nights = info.nights.map(n => new Date(n));
     const open = k => nights[k] && !(lock && new Date(lock) > nights[k]), k = ahead.findIndex((x, i) => Math.abs(x) >= FPLPrices.LINE && open(i));
     if (k >= 0) return nights[k] > now ? {dir: Math.sign(ahead[k]), at: nights[k]} : null;      // that night has passed: wait for new data

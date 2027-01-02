@@ -167,17 +167,19 @@ def write_powerbi(pool, pred, matches, teams, deadlines, record, team, moves, te
 
 def price_forecast(live):
     """FPL's own price forecast: when prices change next, and how close each player is.
-    FPL calls a player "calibrating" while it has no forecast for him, so he is left out."""
+    FPL calls a player "calibrating" while it has no forecast for him, as after a deadline.
+    Then only the next night is judged, by his progress so far. On 1 January 2027 that was right for all 13 players over 100%."""
     config = (live or {}).get("game_config") or {}
     nights = config.get("settings", {}).get("price_change_deadlines") or []
     known = [e for e in (live or {}).get("elements", []) if e.get("price_change_projections")]
     ready = [e for e in known if not e.get("price_change_calibrating")]
     close = {}
-    for e in ready:
-        ahead = [float(x["projected_percent"] or 0)
-                 for x in sorted(e["price_change_projections"], key=lambda x: x["offset"])]
+    for e in known:
+        progress = float(e.get("price_change_percent") or 0)
+        ahead = [progress] if e.get("price_change_calibrating") else [
+            float(x["projected_percent"] or 0) for x in sorted(e["price_change_projections"], key=lambda x: x["offset"])]
         if max(map(abs, ahead)) >= 50:
-            close[e["code"]] = [float(e.get("price_change_percent") or 0), ahead, e.get("price_change_locked_until")]
+            close[e["code"]] = [progress, ahead, e.get("price_change_locked_until")]
     return dict(nights=nights, paused=not ready or not nights), close
 
 
