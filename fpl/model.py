@@ -13,6 +13,7 @@ import pandas as pd
 
 from . import minutes
 from . import settings as S
+from . import trees
 
 DAY = pd.Timedelta(days=1)
 K = np.arange(0, 13)
@@ -251,11 +252,12 @@ def add_points(d, mean, cfg, edge_weight=0.0):
     return d
 
 
-def predict(matches, fix, now, pool, cfg=None, edge_weight=0.0, weights=None):
+def predict(matches, fix, now, pool, cfg=None, edge_weight=0.0, weights=None, learned=None):
     """One row per player per upcoming match.
 
     pool: one row per player with player, pos, team, price, status, chance, news
     fix:  upcoming matches with gw, date, home, away
+    learned: other trees than the saved ones, or False for none (see trees.py)
     """
     cfg = cfg or S.MODEL
     ts = team_strength(matches, now, cfg)
@@ -290,17 +292,24 @@ def predict(matches, fix, now, pool, cfg=None, edge_weight=0.0, weights=None):
         trust = np.where(x.ahead == 0, 1.0, S.LEARNED_LATER)
         d["p_start"] = trust * start + (1 - trust) * d.p_start
         d["p_play"] = np.minimum(trust * play + (1 - trust) * d.p_play, 0.99)
+        if learned is not False:
+            start, play = trees.lineups(x, pool, d.gw.min(), learned)
+            d["p_start"] = (d.p_start + start) / 2
+            d["p_play"] = np.minimum((d.p_play + play) / 2, 0.99)
     rec = opponent_record(matches)
     d = d.merge(rec.rename(columns={"games": "vs_games", "points": "vs_points", "goals": "vs_goals",
                                     "assists": "vs_assists"}).drop(columns="diff"),
                 on=["player", "opp"], how="left")
     d = add_points(d, ts["mean"], cfg, edge_weight)
+    d["pts_learned"] = 0.0 if learned is False else trees.correction(d, ts, learned)
+    d["xpts"] += d.pts_learned
     d.attrs.update(goals=float(ts["mean"]), edge_weight=edge_weight)
     return d, ts
 
 
 def if_starting(pred, cfg=None):
     """The same matches, but as if the player is certain to start. The web app uses these when you correct minutes."""
-    sure = pred.assign(p_start=1.0, p_play=1.0)
+    more = np.minimum(pred.mins_start / pred.minutes.clip(lower=1), 2)       # the correction grows with the minutes
+    sure = pred.assign(p_start=1.0, p_play=1.0, pts_learned=pred.pts_learned * more)
     mean = pred.attrs["goals"]
     return add_points(sure, mean, cfg or S.MODEL, pred.attrs["edge_weight"])

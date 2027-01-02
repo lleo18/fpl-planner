@@ -181,7 +181,9 @@ def snapshot_pool(s, club):
     """FPL's own table after a gameweek, in the shape the model reads."""
     pool = pd.DataFrame({"player": s.player, "pos": s.pos, "price": s.now_cost, "owned": s.selected_by_percent,
                          "status": s.status, "chance": s.chance_of_playing_next_round, "news": s.news,
-                         "fpl": pd.to_numeric(s.ep_next, errors="coerce"), "ppg": s.points_per_game, "form": s.form})
+                         "fpl": pd.to_numeric(s.ep_next, errors="coerce"), "ppg": s.points_per_game, "form": s.form,
+                         "tin": s.transfers_in_event, "tout": s.transfers_out_event, "pen": s.penalties_order,
+                         "corner": s.corners_and_indirect_freekicks_order})
     pool["team"] = pool.player.map(club)
     return pool.dropna(subset=["team"]).astype({"team": int})
 

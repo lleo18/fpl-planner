@@ -24,6 +24,7 @@ tab and turn the workflow back on.
 | `fpl/sources.py` | Downloads the data |
 | `fpl/history.py` | Makes one row per player per match |
 | `fpl/model.py` | Predicts points |
+| `fpl/trees.py` | Sharpens line-up chances and points with decision trees learned on three earlier seasons |
 | `fpl/backtest.py` | Tests predictions on gameweeks already played |
 | `fpl/optimise.py` | Plans transfers with linear programming |
 | `fpl/myteam.py` | Reads your squad (it can't change it) |
@@ -110,7 +111,9 @@ Settings > Secrets and variables > Actions as `GEMINI_KEY`. Never put it in a fi
 
 ## Who will play
 `fpl/minutes.py` predicts each player's chance to start from recent line-ups, FPL's injury flags, ownership, price and
-rivals for the place. `python -m fpl.minutes` learns the weights again and prints the test on both seasons.
+rivals for the place. Half of the answer comes from `fpl/trees.py`, which also reads the managers' transfers in and out:
+those carry late team news. The trees sit in `config/trees.json`, learned on 2023/24 to 2025/26. They never saw 2026/27.
+`python -m fpl.minutes` learns the weights again and prints the test on both seasons.
 Team news in `config/tips.json` can carry `chance` (0, 25, 50, 75 or 100 percent to play in that gameweek) and `back`
 (the date an injured player returns). Those feed the predictions. Rumours never do.
 In the web app, open a player to put in your own minutes. They are kept in that browser, and on the devices you have connected.
